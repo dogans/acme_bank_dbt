@@ -3,6 +3,9 @@ dbt_packages/
 logs/
 .DS_Store
 
+# dbt-colibri output (generated dashboard — do not commit)
+dist/
+
 # Credentials — never commit
 profiles.yml
 *.env

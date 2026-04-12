@@ -1,0 +1,38 @@
+# ──────────────────────────────────────────────────────────────────────────
+# colibri.yml — dbt-colibri configuration
+#
+# dbt-colibri reads your dbt artifacts (manifest.json + catalog.json)
+# from target/ and generates a self-hosted column-level lineage dashboard
+# at dist/index.html.
+#
+# Docs: https://docs.colibri-data.com
+# ──────────────────────────────────────────────────────────────────────────
+
+project:
+  name: "Turkish Bank dbt"
+  description: >
+    Column-level lineage for the Turkish banking dbt project.
+    Covers Core Banking, Card System, and Risk System sources
+    through to BDDK regulatory reports.
+
+# Path to dbt artifacts (default: ./target)
+target_path: ./target
+
+# Output directory for the generated dashboard (default: ./dist)
+output_path: ./dist
+
+# Which node types to include in the lineage graph
+include:
+  - model
+  - source
+  - seed
+  - snapshot
+
+# Exclude these tags from the lineage graph (e.g. ephemeral helpers)
+exclude_tags: []
+
+# Show compiled SQL in the dashboard (set false for large projects)
+include_compiled_sql: true
+
+# Group nodes by their dbt folder path in the UI
+group_by_folder: true

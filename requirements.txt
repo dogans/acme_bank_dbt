@@ -1,0 +1,25 @@
+# ──────────────────────────────────────────────────────────────────────────
+# Python dependencies for the Turkish Bank dbt project.
+#
+# Install with:
+#   pip install -r requirements.txt
+#
+# Or with uv (faster):
+#   uv pip install -r requirements.txt
+# ──────────────────────────────────────────────────────────────────────────
+
+# dbt core + Oracle adapter
+dbt-core>=1.8.0,<2.0.0
+dbt-oracle>=1.8.0,<2.0.0
+
+# Column-level lineage dashboard (dbt-colibri)
+# Reads target/manifest.json + target/catalog.json → dist/index.html
+# Docs: https://docs.colibri-data.com
+dbt-colibri>=0.2.0
+
+# Optional: SQL linting
+sqlfluff>=3.0.0
+sqlfluff-templater-dbt>=3.0.0
+
+# Optional: pre-commit hooks
+pre-commit>=3.0.0

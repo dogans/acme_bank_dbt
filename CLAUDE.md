@@ -25,8 +25,12 @@ dbt seed
 dbt run --select <model_or_path>
 dbt test --select <model_or_path>
 
-# Column-level lineage dashboard
+# Column-level lineage dashboard (dbt-colibri)
 make lineage            # → dist/index.html
+
+# Data observability dashboard (Elementary)
+dbt run --select elementary   # initialise elementary models first
+edr report                    # → opens browser dashboard
 
 # Full pipeline
 make ci
@@ -41,21 +45,35 @@ includes incremental models that touch large tables.
 
 ```
 models/
-  staging/          Views — clean, cast, rename, mask PII. One file per source table.
-    core_banking/   CBS_RAW source (customers, accounts, transactions, loans, branches)
-    card_system/    CMS_RAW source (credit cards, card transactions)
-    risk_system/    RISK_RAW source (KKB/Findeks scores, PD/LGD/EAD)
-  intermediate/     Views — business logic and cross-source aggregations
+  staging/              Views — clean, cast, rename, mask PII. One file per source table.
+    core_banking/       CBS_RAW source (customers, accounts, transactions, loans, branches)
+    card_system/        CMS_RAW source (credit cards, card transactions)
+    risk_system/        RISK_RAW source (KKB/Findeks scores, PD/LGD/EAD)
+  intermediate/         Views — business logic and cross-source aggregations
+    int_customer_accounts
+    int_customer_risk_profile
+    int_loan_performance
+    int_monthly_interest_income   ← NIM source
+    int_transaction_daily_summary
   marts/
-    customer/       dim_customers, fct_customer_transactions
-    finance/        dim_accounts, fct_transactions, fct_loans
-    risk/           fct_npl_classification, fct_loan_portfolio_risk
-    regulatory/     rpt_bddk_npl, rpt_capital_adequacy
-macros/             Reusable SQL macros (Oracle-specific and financial)
-seeds/              Reference data CSVs (BDDK thresholds, FX rates, risk weights)
-snapshots/          SCD Type 2 for customers and loan status
-tests/              Custom singular data tests
-analyses/           Ad-hoc SQL (not materialized — compile and run manually)
+    customer/           dim_customers, fct_customer_transactions,
+                        fct_customer_churn_signals
+    finance/            dim_accounts, fct_transactions, fct_loans,
+                        fct_net_interest_margin, fct_branch_performance
+    risk/               fct_npl_classification, fct_loan_portfolio_risk
+    regulatory/         rpt_bddk_npl, rpt_capital_adequacy,
+                        rpt_liquidity_coverage_ratio
+macros/                 Reusable SQL macros (Oracle-specific and financial)
+seeds/                  Reference data CSVs (BDDK thresholds, FX rates, risk weights)
+snapshots/              SCD Type 2: snap_customers, snap_loan_status,
+                        snap_loan_portfolio_monthly
+tests/                  Custom singular data tests
+analyses/               Ad-hoc SQL — compile and run manually in Oracle SQL client
+  npl_vintage_analysis
+  deposit_concentration
+  nim_trend
+  customer_segment_profitability
+.github/workflows/      CI/CD: ci.yml (lint → compile → run → test → lineage)
 ```
 
 ---
@@ -229,6 +247,22 @@ This requires `dbt compile` + `dbt docs generate` to have been run first
 (the Makefile target handles this automatically).
 
 ---
+
+## Toolchain
+
+| Tool | Purpose | Command |
+|------|---------|---------|
+| `dbt-oracle` | dbt adapter for Oracle | `dbt run` |
+| `dbt-colibri` | Column-level lineage dashboard | `make lineage` |
+| `elementary-data` | Data observability & anomaly detection | `edr report` |
+| `dbt_utils` | Surrogate keys, helpers | dbt package |
+| `audit_helper` | Row-count diffing between runs | dbt package |
+| `codegen` | Generate source YAML stubs | dbt package |
+| `sqlfluff` | SQL linting | `make lint` |
+| `pre-commit` | Git hook enforcement | `pre-commit install` |
+
+CI pipeline: `.github/workflows/ci.yml`
+  - Lint (SQLFluff) → Compile → Run (staging, intermediate, marts) → Test → Colibri lineage artifact
 
 ## What not to do
 

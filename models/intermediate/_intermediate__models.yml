@@ -62,6 +62,20 @@ models:
       - name: net_flow_try
       - name: transaction_count
 
+  - name: int_monthly_interest_income
+    description: >
+      Monthly interest income, interest expense, and fee income per account.
+      Source for NIM calculations. Filters on FAIZ/KOMISYON/MASRAF transaction types.
+    columns:
+      - name: account_id
+        tests: [not_null]
+      - name: transaction_month
+        tests: [not_null]
+      - name: interest_income_try
+      - name: interest_expense_try
+      - name: fee_income_try
+      - name: net_interest_income_try
+
   - name: int_customer_risk_profile
     description: >
       Customer-level risk aggregation. Combines credit score,

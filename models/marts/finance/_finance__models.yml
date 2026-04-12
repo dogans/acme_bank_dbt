@@ -56,6 +56,45 @@ models:
       - name: is_debit
       - name: is_credit
 
+  - name: fct_net_interest_margin
+    description: >
+      Monthly Net Interest Margin (NIM / Net Faiz Marjı) by branch.
+      Key CFO and ALCO metric. Annualised NIM = (monthly NII × 12) / earning assets.
+    meta:
+      owner: "finance-analytics@bank.com.tr"
+    columns:
+      - name: transaction_month
+        tests: [not_null]
+      - name: branch_id
+        tests: [not_null]
+      - name: total_interest_income_try
+      - name: total_interest_expense_try
+      - name: net_interest_income_try
+      - name: total_fee_income_try
+      - name: earning_assets_try
+      - name: nim_annualised_pct
+        description: "Annualised NIM % = (NII × 12) / earning assets × 100"
+      - name: cost_of_funds_pct
+
+  - name: fct_branch_performance
+    description: >
+      Monthly branch scorecard: deposits, loans, customers, transactions,
+      NIM, LDR, and digital channel adoption. Used by regional managers.
+    meta:
+      owner: "finance-analytics@bank.com.tr"
+    columns:
+      - name: branch_id
+        tests: [not_null]
+      - name: snapshot_month
+        tests: [not_null]
+      - name: total_customer_count
+      - name: active_account_count
+      - name: total_deposit_balance_try
+      - name: total_loan_outstanding_try
+      - name: npl_ratio_pct
+      - name: loan_to_deposit_ratio_pct
+      - name: digital_txn_share_pct
+
   - name: fct_loans
     description: >
       Loan fact table with performance metrics.

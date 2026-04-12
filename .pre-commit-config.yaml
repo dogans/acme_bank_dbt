@@ -1,0 +1,53 @@
+repos:
+  # ── Standard file hygiene ──────────────────────────────────────────────
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: "^seeds/"          # CSVs may have intentional whitespace
+      - id: end-of-file-fixer
+        exclude: "^seeds/"
+      - id: check-yaml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: ["--maxkb=500"]
+      - id: no-commit-to-branch
+        args: ["--branch", "main", "--branch", "master"]
+
+  # ── Block credentials from being committed ────────────────────────────
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.5.0
+    hooks:
+      - id: detect-secrets
+        args: ["--baseline", ".secrets.baseline"]
+        exclude: "(.env.example|CLAUDE.md|README.md)"
+
+  # ── SQL linting via SQLFluff ──────────────────────────────────────────
+  - repo: https://github.com/sqlfluff/sqlfluff
+    rev: 3.1.0
+    hooks:
+      - id: sqlfluff-lint
+        args: ["--dialect", "ansi", "--templater", "dbt"]
+        additional_dependencies:
+          - "dbt-oracle>=1.8.0"
+          - "sqlfluff-templater-dbt>=3.1.0"
+        files: "^models/.*\\.sql$"
+
+  # ── dbt-specific checks ───────────────────────────────────────────────
+  - repo: https://github.com/dbt-checkpoint/dbt-checkpoint
+    rev: v2.0.3
+    hooks:
+      # Every model must have a description
+      - id: check-model-has-description
+        files: "^models/marts/.*\\.sql$"
+
+      # Every column in mart models must have a description
+      - id: check-model-columns-have-desc
+        files: "^models/marts/.*\\.sql$"
+
+      # Staging models must have a YAML entry
+      - id: check-model-has-properties-file
+        files: "^models/staging/.*\\.sql$"
+
+      # Source tables must have freshness configured
+      - id: check-source-has-freshness

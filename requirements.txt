@@ -21,5 +21,9 @@ dbt-colibri>=0.2.0
 sqlfluff>=3.0.0
 sqlfluff-templater-dbt>=3.0.0
 
+# data observability — anomaly detection, test history, alerts
+# After dbt run: `edr report` to open the Elementary dashboard
+elementary-data>=0.15.0
+
 # Optional: pre-commit hooks
 pre-commit>=3.0.0

@@ -10,3 +10,8 @@ packages:
   # codegen — auto-generates source YAML and staging models
   - package: dbt-labs/codegen
     version: [">=0.12.0", "<1.0.0"]
+
+  # elementary — data observability: anomaly detection, test history, lineage
+  # Run `edr report` after `dbt run` to open the observability dashboard
+  - package: elementary-data/elementary
+    version: [">=0.15.0", "<1.0.0"]

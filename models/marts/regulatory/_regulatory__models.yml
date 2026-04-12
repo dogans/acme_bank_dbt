@@ -30,6 +30,30 @@ models:
       - name: net_npl_try
       - name: collateral_try
 
+  - name: rpt_liquidity_coverage_ratio
+    description: >
+      Daily LCR (Likidite Karşılama Oranı) report per BDDK / Basel III.
+      LCR = HQLA / Net 30-day Outflows ≥ 100%.
+      Management approximation — full BDDK submission uses ALM system data.
+    meta:
+      owner: "regulatory-reporting@bank.com.tr"
+      sensitivity: regulatory
+      submission_frequency: daily
+      regulatory_reference: "BDDK LCR Yönetmeliği, Basel III LCR"
+    columns:
+      - name: report_date
+        tests: [unique, not_null]
+      - name: total_hqla_try
+        tests: [not_null]
+      - name: net_cash_outflows_try
+        tests: [not_null]
+      - name: lcr_pct
+        description: "LCR % — must be ≥ 100% per BDDK"
+      - name: lcr_status
+        tests:
+          - accepted_values:
+              values: ["PASS", "FAIL"]
+
   - name: rpt_capital_adequacy
     description: >
       Simplified Capital Adequacy Ratio (CAR / SYR) report.

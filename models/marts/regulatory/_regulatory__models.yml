@@ -1,0 +1,56 @@
+version: 2
+
+models:
+
+  - name: rpt_bddk_npl
+    description: >
+      BDDK monthly NPL report (Takipteki Krediler Raporu).
+      Aggregated NPL exposure and provision data in BDDK-required format.
+      Groups 3, 4, and 5 broken out separately.
+      Submitted to BDDK via XBRL/EDI pipeline.
+    meta:
+      owner: "regulatory-reporting@bank.com.tr"
+      sensitivity: regulatory
+      submission_frequency: monthly
+      regulatory_reference: "BDDK Yönetmelik 5411 Madde 53"
+    columns:
+      - name: report_period
+        description: "First day of the reporting month"
+        tests: [not_null]
+      - name: loan_type_category
+        tests: [not_null]
+      - name: bddk_group
+        tests:
+          - accepted_values:
+              values: [3, 4, 5]
+      - name: customer_type_category
+      - name: loan_count
+      - name: gross_npl_try
+      - name: provision_try
+      - name: net_npl_try
+      - name: collateral_try
+
+  - name: rpt_capital_adequacy
+    description: >
+      Simplified Capital Adequacy Ratio (CAR / SYR) report.
+      Per BDDK Sermaye Yeterliliği Yönetmeliği (Basel III TR).
+      Aggregates risk-weighted assets (RWA) by asset class.
+
+      CAR = (Tier1 Capital + Tier2 Capital) / Total RWA >= 12% (BDDK min)
+
+      Note: This model computes the credit risk RWA component only.
+      Market risk and operational risk RWA are added externally.
+    meta:
+      owner: "regulatory-reporting@bank.com.tr"
+      sensitivity: regulatory
+      submission_frequency: monthly
+    columns:
+      - name: report_date
+        tests: [not_null]
+      - name: asset_class
+        tests: [not_null]
+      - name: risk_weight_pct
+      - name: gross_exposure_try
+      - name: credit_risk_mitigation_try
+      - name: net_exposure_try
+      - name: risk_weighted_assets_try

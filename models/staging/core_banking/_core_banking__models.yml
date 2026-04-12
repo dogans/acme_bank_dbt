@@ -1,0 +1,226 @@
+version: 2
+
+models:
+
+  - name: stg_core_banking__customers
+    description: >
+      Cleaned and standardised customer records from the Core Banking System.
+      PII fields (TC Kimlik No) are masked. Segment and status codes are
+      translated to English for downstream use.
+    columns:
+      - name: customer_key
+        description: "Surrogate key (SHA-256 of musteri_id)"
+        tests: [unique, not_null]
+      - name: customer_id
+        description: "Source natural key"
+        tests: [unique, not_null]
+      - name: customer_type
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["RETAIL", "CORPORATE", "SME", "PRIVATE", "TREASURY"]
+      - name: tc_id_masked
+        description: "Masked Turkish National ID — shows only last 2 digits"
+      - name: tax_number
+      - name: first_name
+      - name: last_name
+      - name: full_name
+      - name: date_of_birth
+      - name: registration_date
+        tests: [not_null]
+      - name: status
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["ACTIVE", "PASSIVE", "CLOSED", "SUSPENDED"]
+      - name: home_branch_id
+        tests: [not_null]
+      - name: is_active
+        description: "1 if status is ACTIVE, else 0"
+      - name: customer_age_years
+        description: "Age in full years as of today (NULL for corporate)"
+      - name: years_as_customer
+        description: "Tenure in full years since registration_date"
+      - name: created_at
+      - name: updated_at
+
+  - name: stg_core_banking__accounts
+    description: "Cleaned account records with standardised type/status codes."
+    columns:
+      - name: account_key
+        tests: [unique, not_null]
+      - name: account_id
+        tests: [unique, not_null]
+      - name: customer_id
+        tests: [not_null]
+      - name: account_number
+        tests: [unique, not_null]
+      - name: account_type
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["DEMAND_DEPOSIT", "TIME_DEPOSIT", "SAVINGS",
+                       "FOREIGN_CURRENCY", "GOLD", "INVESTMENT"]
+      - name: currency
+        tests: [not_null]
+      - name: balance
+        tests: [not_null]
+      - name: blocked_amount
+      - name: available_balance
+        description: "balance - blocked_amount"
+      - name: open_date
+        tests: [not_null]
+      - name: close_date
+      - name: status
+        tests:
+          - accepted_values:
+              values: ["ACTIVE", "PASSIVE", "BLOCKED", "CLOSED"]
+      - name: branch_id
+        tests: [not_null]
+      - name: is_active
+      - name: updated_at
+
+  - name: stg_core_banking__transactions
+    description: >
+      Cleaned financial transactions. Large table — modelled incrementally.
+      Amounts are sign-normalised: credits positive, debits negative.
+    config:
+      materialized: incremental
+      unique_key: transaction_id
+      incremental_strategy: merge
+    columns:
+      - name: transaction_key
+        tests: [unique, not_null]
+      - name: transaction_id
+        tests: [unique, not_null]
+      - name: account_id
+        tests: [not_null]
+      - name: transaction_type
+        tests: [not_null]
+      - name: transaction_date
+        tests: [not_null]
+      - name: value_date
+      - name: amount
+        description: "Signed amount in original currency"
+        tests: [not_null]
+      - name: currency
+        tests: [not_null]
+      - name: amount_try
+        description: "TRY equivalent at transaction time"
+      - name: description
+      - name: counterpart_account_no
+      - name: channel
+        tests:
+          - accepted_values:
+              values: ["BRANCH", "ATM", "INTERNET", "MOBILE",
+                       "CALL_CENTER", "SWIFT", "INTERNAL"]
+      - name: is_debit
+        description: "1 if amount < 0"
+      - name: is_credit
+        description: "1 if amount > 0"
+      - name: updated_at
+
+  - name: stg_core_banking__loans
+    description: "Cleaned loan records with BDDK classification."
+    columns:
+      - name: loan_key
+        tests: [unique, not_null]
+      - name: loan_id
+        tests: [unique, not_null]
+      - name: customer_id
+        tests: [not_null]
+      - name: loan_type
+        tests:
+          - accepted_values:
+              values: ["CONSUMER", "MORTGAGE", "AUTO", "BUSINESS",
+                       "SPOT", "REVOLVING", "LETTER_OF_CREDIT",
+                       "LETTER_OF_GUARANTEE", "EXPORT", "AGRICULTURE"]
+      - name: principal_amount
+        tests: [not_null]
+      - name: outstanding_principal
+      - name: interest_rate
+      - name: interest_type
+        tests:
+          - accepted_values:
+              values: ["FIXED", "VARIABLE"]
+      - name: maturity_date
+        tests: [not_null]
+      - name: disbursement_date
+        tests: [not_null]
+      - name: last_payment_date
+      - name: days_past_due
+      - name: bddk_group
+        description: "BDDK classification 1-5"
+        tests:
+          - not_null
+          - accepted_values:
+              values: [1, 2, 3, 4, 5]
+      - name: provision_rate
+      - name: provision_amount
+      - name: collateral_value
+      - name: currency
+        tests: [not_null]
+      - name: branch_id
+        tests: [not_null]
+      - name: status
+        tests:
+          - accepted_values:
+              values: ["ACTIVE", "CLOSED", "NPL", "RESTRUCTURED"]
+      - name: is_npl
+        description: "1 if bddk_group >= 3"
+      - name: updated_at
+
+  - name: stg_core_banking__loan_payments
+    description: "Loan payment schedule and actual payments."
+    config:
+      materialized: incremental
+      unique_key: payment_id
+      incremental_strategy: merge
+    columns:
+      - name: payment_key
+        tests: [unique, not_null]
+      - name: payment_id
+        tests: [unique, not_null]
+      - name: loan_id
+        tests: [not_null]
+      - name: installment_number
+      - name: scheduled_payment_date
+        tests: [not_null]
+      - name: actual_payment_date
+      - name: scheduled_amount
+        tests: [not_null]
+      - name: paid_amount
+      - name: principal_portion
+      - name: interest_portion
+      - name: late_interest
+      - name: payment_status
+        tests:
+          - accepted_values:
+              values: ["PENDING", "PAID", "PARTIAL", "OVERDUE", "CANCELLED"]
+      - name: days_late
+        description: "Days between scheduled and actual payment; NULL if not paid"
+      - name: updated_at
+
+  - name: stg_core_banking__branches
+    description: "Branch master with region and province data."
+    columns:
+      - name: branch_key
+        tests: [unique, not_null]
+      - name: branch_id
+        tests: [unique, not_null]
+      - name: branch_code
+        tests: [unique, not_null]
+      - name: branch_name
+        tests: [not_null]
+      - name: region_code
+      - name: province_code
+        description: "Turkish province code 1-81"
+      - name: district
+      - name: address
+      - name: open_date
+      - name: status
+        tests:
+          - accepted_values:
+              values: ["ACTIVE", "CLOSED", "TEMP_CLOSED"]
+      - name: is_active
+      - name: updated_at

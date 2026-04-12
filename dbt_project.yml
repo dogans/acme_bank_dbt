@@ -1,0 +1,109 @@
+name: "turkish_bank_dbt"
+version: "1.0.0"
+config-version: 2
+
+profile: "turkish_bank"
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+docs-paths: ["docs"]
+
+target-path: "target"
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+# ──────────────────────────────────────────────────────────
+# Global model defaults
+# ──────────────────────────────────────────────────────────
+models:
+  turkish_bank_dbt:
+    +persist_docs:
+      relation: true
+      columns: true
+
+    # ── Staging layer ──────────────────────────────────────
+    staging:
+      +materialized: view
+      +schema: staging
+      +tags: ["staging"]
+      core_banking:
+        +tags: ["core_banking", "staging"]
+      card_system:
+        +tags: ["card_system", "staging"]
+      risk_system:
+        +tags: ["risk_system", "staging"]
+
+    # ── Intermediate layer ─────────────────────────────────
+    intermediate:
+      +materialized: view
+      +schema: intermediate
+      +tags: ["intermediate"]
+
+    # ── Marts layer ────────────────────────────────────────
+    marts:
+      +schema: marts
+      customer:
+        +materialized: table
+        +tags: ["customer", "mart"]
+      finance:
+        +materialized: table
+        +tags: ["finance", "mart"]
+      risk:
+        +materialized: table
+        +tags: ["risk", "mart"]
+      regulatory:
+        +materialized: table
+        +tags: ["regulatory", "mart"]
+        +post-hook: "GRANT SELECT ON {{ this }} TO BDDK_REPORTER"
+
+# ──────────────────────────────────────────────────────────
+# Seeds
+# ──────────────────────────────────────────────────────────
+seeds:
+  turkish_bank_dbt:
+    +schema: ref_data
+    +tags: ["seed", "reference"]
+    loan_classification_thresholds:
+      +column_types:
+        dpd_min: NUMBER
+        dpd_max: NUMBER
+        bddk_group: VARCHAR2(10)
+        provision_rate: NUMBER
+    branch_regions:
+      +column_types:
+        region_code: VARCHAR2(10)
+    risk_weights:
+      +column_types:
+        risk_weight_pct: NUMBER
+
+# ──────────────────────────────────────────────────────────
+# Snapshots
+# ──────────────────────────────────────────────────────────
+snapshots:
+  turkish_bank_dbt:
+    +schema: snapshots
+    +tags: ["snapshot"]
+
+# ──────────────────────────────────────────────────────────
+# Variables
+# ──────────────────────────────────────────────────────────
+vars:
+  # Reporting currency
+  base_currency: "TRY"
+
+  # NPL threshold (days past due)
+  npl_dpd_threshold: 90
+
+  # Minimum loan amount (TRY) for reporting
+  min_loan_amount_try: 1000
+
+  # BDDK reporting start date
+  bddk_reporting_start_date: "2020-01-01"
+
+  # Oracle-specific: max rows for large incremental loads
+  incremental_batch_size: 500000

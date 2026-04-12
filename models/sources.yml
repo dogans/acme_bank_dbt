@@ -1,0 +1,368 @@
+version: 2
+
+sources:
+
+  # ────────────────────────────────────────────────────────────────
+  # Core Banking System (Ana Bankacılık Sistemi)
+  # Owner: Core Banking Team
+  # Loaded: nightly full-refresh via Oracle GoldenGate CDC
+  # ────────────────────────────────────────────────────────────────
+  - name: core_banking
+    description: >
+      Raw tables replicated from the Core Banking System (CBS).
+      Contains all customer, account, transaction, loan,
+      and branch data. Source schema is read-only via a
+      dedicated CDC replica user.
+    schema: CBS_RAW
+    database: "{{ env_var('DBT_ORACLE_SERVICE', 'ORCLPDB1') }}"
+    loader: oracle_goldengate
+    loaded_at_field: rec_update_dt
+    freshness:
+      warn_after: { count: 25, period: hour }
+      error_after: { count: 49, period: hour }
+    tags: ["core_banking", "source"]
+
+    tables:
+
+      - name: musteriler
+        description: "Customer master table (Müşteri Ana Kayıt)"
+        columns:
+          - name: musteri_id
+            description: "Unique customer identifier"
+            tests: [unique, not_null]
+          - name: musteri_tipi
+            description: "Customer type: BIREYSEL, KURUMSAL, KOBI"
+            tests:
+              - not_null
+              - accepted_values:
+                  values: ["BIREYSEL", "KURUMSAL", "KOBI", "OZEL", "HAZINE"]
+          - name: tc_kimlik_no
+            description: "Turkish National ID (11 digits) — PII, masked downstream"
+          - name: vergi_no
+            description: "Tax number for corporate customers"
+          - name: adi
+            description: "First name / Company name"
+          - name: soyadi
+            description: "Last name"
+          - name: dogum_tarihi
+            description: "Date of birth"
+          - name: kayit_tarihi
+            description: "Customer registration date"
+            tests: [not_null]
+          - name: status_kodu
+            description: "Customer status: AKTIF, PASIF, KAPALI"
+            tests:
+              - accepted_values:
+                  values: ["AKTIF", "PASIF", "KAPALI", "ASKIDA"]
+          - name: sube_id
+            description: "Home branch ID"
+            tests:
+              - not_null
+              - relationships:
+                  to: source('core_banking', 'subeler')
+                  field: sube_id
+          - name: rec_create_dt
+            description: "Record creation timestamp"
+          - name: rec_update_dt
+            description: "Record last update timestamp"
+
+      - name: hesaplar
+        description: "Account master table (Hesap Ana Kayıt)"
+        columns:
+          - name: hesap_id
+            tests: [unique, not_null]
+          - name: musteri_id
+            tests:
+              - not_null
+              - relationships:
+                  to: source('core_banking', 'musteriler')
+                  field: musteri_id
+          - name: hesap_no
+            description: "Account number (IBAN-based)"
+            tests: [unique, not_null]
+          - name: hesap_turu
+            description: "Account type: VADESIZ, VADELI, TASARRUF, DOVIZ, ALTIN"
+            tests:
+              - accepted_values:
+                  values: ["VADESIZ", "VADELI", "TASARRUF", "DOVIZ", "ALTIN", "YATIRIM"]
+          - name: para_birimi
+            tests: [not_null]
+          - name: bakiye
+            description: "Current balance"
+          - name: bloke_tutar
+            description: "Blocked/reserved amount"
+          - name: hesap_acilis_tarihi
+            tests: [not_null]
+          - name: hesap_kapanma_tarihi
+          - name: status_kodu
+            tests:
+              - accepted_values:
+                  values: ["AKTIF", "PASIF", "BLOKELI", "KAPALI"]
+          - name: sube_id
+            tests:
+              - not_null
+              - relationships:
+                  to: source('core_banking', 'subeler')
+                  field: sube_id
+          - name: rec_update_dt
+
+      - name: islemler
+        description: "Financial transactions (Mali İşlemler)"
+        freshness:
+          warn_after: { count: 2, period: hour }
+          error_after: { count: 6, period: hour }
+        columns:
+          - name: islem_id
+            tests: [unique, not_null]
+          - name: hesap_id
+            tests:
+              - not_null
+              - relationships:
+                  to: source('core_banking', 'hesaplar')
+                  field: hesap_id
+          - name: islem_turu
+            description: "EFT, HAVALE, FAST, ATM, POS, INTERNET, MOBIL, SWIFT, FAIZ, KOMISYON"
+          - name: islem_tarihi
+            tests: [not_null]
+          - name: valor_tarihi
+          - name: tutar
+            description: "Transaction amount (positive for credit, negative for debit)"
+            tests: [not_null]
+          - name: para_birimi
+            tests: [not_null]
+          - name: try_karsiligi
+            description: "TRY equivalent at transaction time"
+          - name: aciklama
+            description: "Transaction description"
+          - name: karsit_hesap_no
+            description: "Counterpart account number"
+          - name: kanal_kodu
+            description: "Channel: SUBE, ATM, INTERNET, MOBIL, CALL_CENTER"
+          - name: rec_update_dt
+
+      - name: krediler
+        description: "Loan master table (Kredi Ana Kayıt)"
+        columns:
+          - name: kredi_id
+            tests: [unique, not_null]
+          - name: musteri_id
+            tests:
+              - not_null
+              - relationships:
+                  to: source('core_banking', 'musteriler')
+                  field: musteri_id
+          - name: kredi_turu
+            description: "IHTIYAC, KONUT, TASIT, ISLETME, SPOT, ROTATIF, AKREDITIF, TEMINAT_MEKTUBU"
+            tests:
+              - accepted_values:
+                  values: ["IHTIYAC", "KONUT", "TASIT", "ISLETME",
+                           "SPOT", "ROTATIF", "AKREDITIF", "TEMINAT_MEKTUBU",
+                           "IHRACAT", "TARIM"]
+          - name: ana_para
+            description: "Original principal amount"
+            tests: [not_null]
+          - name: kalan_anapara
+            description: "Outstanding principal"
+          - name: faiz_orani
+            description: "Annual interest rate"
+          - name: faiz_turu
+            description: "SABIT (fixed) or DEGISKEN (variable)"
+            tests:
+              - accepted_values:
+                  values: ["SABIT", "DEGISKEN"]
+          - name: vade_tarihi
+            description: "Maturity date"
+            tests: [not_null]
+          - name: kullandirma_tarihi
+            description: "Disbursement date"
+            tests: [not_null]
+          - name: son_odeme_tarihi
+            description: "Date of last payment"
+          - name: gecikme_gunu
+            description: "Days past due (DPD)"
+          - name: bddk_grubu
+            description: "BDDK classification: 1, 2, 3, 4, 5"
+            tests:
+              - accepted_values:
+                  values: ["1", "2", "3", "4", "5"]
+          - name: karsilik_orani
+            description: "Provision rate applied"
+          - name: teminat_degeri
+            description: "Total collateral value"
+          - name: para_birimi
+            tests: [not_null]
+          - name: sube_id
+            tests:
+              - not_null
+              - relationships:
+                  to: source('core_banking', 'subeler')
+                  field: sube_id
+          - name: status_kodu
+            tests:
+              - accepted_values:
+                  values: ["AKTIF", "KAPALI", "TAKIP", "YENIDEN_YAPILANDIRMA"]
+          - name: rec_update_dt
+
+      - name: kredi_odemeleri
+        description: "Loan payment schedule and history (Kredi Ödeme Planı)"
+        columns:
+          - name: odeme_id
+            tests: [unique, not_null]
+          - name: kredi_id
+            tests:
+              - not_null
+              - relationships:
+                  to: source('core_banking', 'krediler')
+                  field: kredi_id
+          - name: vade_no
+            description: "Installment number"
+          - name: planlanan_odeme_tarihi
+            tests: [not_null]
+          - name: gerceklesen_odeme_tarihi
+          - name: planlanan_tutar
+            tests: [not_null]
+          - name: odenen_tutar
+          - name: anapara_tutari
+          - name: faiz_tutari
+          - name: gecikme_faizi
+          - name: odeme_durumu
+            description: "BEKLIYOR, ODENDI, KISMI_ODEME, GECIKTI, IPTAL"
+            tests:
+              - accepted_values:
+                  values: ["BEKLIYOR", "ODENDI", "KISMI_ODEME", "GECIKTI", "IPTAL"]
+          - name: rec_update_dt
+
+      - name: subeler
+        description: "Branch master table (Şube Ana Kayıt)"
+        freshness:
+          warn_after: { count: 168, period: hour }
+        columns:
+          - name: sube_id
+            tests: [unique, not_null]
+          - name: sube_kodu
+            tests: [unique, not_null]
+          - name: sube_adi
+            tests: [not_null]
+          - name: bolge_kodu
+          - name: il_kodu
+            description: "Turkish province code (1-81)"
+          - name: ilce
+          - name: adres
+          - name: acilis_tarihi
+          - name: status_kodu
+            tests:
+              - accepted_values:
+                  values: ["AKTIF", "KAPALI", "GECICI_KAPALI"]
+          - name: rec_update_dt
+
+  # ────────────────────────────────────────────────────────────────
+  # Card Management System (Kart Yönetim Sistemi)
+  # Owner: Cards & Payments Team
+  # ────────────────────────────────────────────────────────────────
+  - name: card_system
+    description: >
+      Raw tables from the Card Management System (CMS).
+      Covers credit cards, debit cards, and POS transactions.
+    schema: CMS_RAW
+    database: "{{ env_var('DBT_ORACLE_SERVICE', 'ORCLPDB1') }}"
+    loaded_at_field: rec_update_dt
+    freshness:
+      warn_after: { count: 2, period: hour }
+      error_after: { count: 6, period: hour }
+    tags: ["card_system", "source"]
+
+    tables:
+      - name: kredi_kartlari
+        description: "Credit card master (Kredi Kartı Ana Kayıt)"
+        columns:
+          - name: kart_id
+            tests: [unique, not_null]
+          - name: musteri_id
+            tests: [not_null]
+          - name: kart_no_masked
+            description: "Masked card number (PAN) — last 4 digits visible"
+          - name: kart_turu
+            description: "KLASIK, GOLD, PLATINUM, BUSINESS"
+            tests:
+              - accepted_values:
+                  values: ["KLASIK", "GOLD", "PLATINUM", "BUSINESS", "UNIVERSITE"]
+          - name: kredi_limiti
+            tests: [not_null]
+          - name: mevcut_limit
+          - name: son_ekstre_tutari
+          - name: asgari_odeme_tutari
+          - name: son_odeme_tarihi
+          - name: son_kullanma_tarihi
+          - name: status_kodu
+            tests:
+              - accepted_values:
+                  values: ["AKTIF", "BLOKELI", "IPTAL", "KAYIP", "CALINTI"]
+          - name: rec_update_dt
+
+      - name: kart_islemleri
+        description: "Card transactions (Kart İşlemleri)"
+        freshness:
+          warn_after: { count: 1, period: hour }
+          error_after: { count: 4, period: hour }
+        columns:
+          - name: islem_id
+            tests: [unique, not_null]
+          - name: kart_id
+            tests: [not_null]
+          - name: islem_tarihi
+            tests: [not_null]
+          - name: islem_turu
+            description: "ALISVERIS, NAKIT_AVANS, IADE, TAKSIT_ODEME"
+          - name: tutar
+            tests: [not_null]
+          - name: para_birimi
+            tests: [not_null]
+          - name: try_karsiligi
+          - name: taksit_sayisi
+          - name: uye_isyeri_adi
+          - name: uye_isyeri_mcc
+            description: "Merchant Category Code"
+          - name: islem_durumu
+            tests:
+              - accepted_values:
+                  values: ["BASARILI", "IPTAL", "IADE", "BEKLEMEDE"]
+          - name: rec_update_dt
+
+  # ────────────────────────────────────────────────────────────────
+  # Risk System (Risk Sistemi)
+  # Owner: Credit Risk Team
+  # ────────────────────────────────────────────────────────────────
+  - name: risk_system
+    description: >
+      Credit risk system — credit bureau scores (KKB/Findeks),
+      internal risk ratings, and PD/LGD/EAD parameters.
+    schema: RISK_RAW
+    database: "{{ env_var('DBT_ORACLE_SERVICE', 'ORCLPDB1') }}"
+    loaded_at_field: hesaplama_tarihi
+    freshness:
+      warn_after: { count: 25, period: hour }
+      error_after: { count: 73, period: hour }
+    tags: ["risk_system", "source"]
+
+    tables:
+      - name: kredi_skorlari
+        description: "Customer credit scores from KKB/Findeks and internal models"
+        columns:
+          - name: skor_id
+            tests: [unique, not_null]
+          - name: musteri_id
+            tests: [not_null]
+          - name: hesaplama_tarihi
+            tests: [not_null]
+          - name: kkb_skoru
+            description: "KKB / Findeks credit score (0-1900)"
+          - name: ic_skor
+            description: "Internal credit score (0-100)"
+          - name: pd_orani
+            description: "Probability of Default"
+          - name: lgd_orani
+            description: "Loss Given Default"
+          - name: ead_tutari
+            description: "Exposure at Default (TRY)"
+          - name: risk_sinifi
+            description: "AAA, AA, A, BBB, BB, B, CCC, D"

@@ -1,0 +1,61 @@
+version: 2
+
+models:
+
+  - name: fct_npl_classification
+    description: >
+      NPL (Non-Performing Loan) classification report.
+      Shows all BDDK Group 3-5 loans with provision requirements.
+      Used for monthly BDDK NPL reporting and internal risk management.
+    meta:
+      owner: "credit-risk@bank.com.tr"
+      refresh: daily
+      sensitivity: confidential
+    columns:
+      - name: loan_id
+        tests: [unique, not_null]
+      - name: customer_id
+        tests: [not_null]
+      - name: loan_type
+      - name: bddk_group
+        tests:
+          - not_null
+          - accepted_values:
+              values: [3, 4, 5]
+      - name: bddk_group_desc
+      - name: outstanding_principal_try
+        tests: [not_null]
+      - name: provision_rate
+        tests: [not_null]
+      - name: provision_amount_try
+        tests: [not_null]
+      - name: collateral_value
+      - name: net_exposure_try
+        description: "outstanding_principal_try - collateral_value (floored at 0)"
+      - name: days_past_due
+      - name: classification_date
+
+  - name: fct_loan_portfolio_risk
+    description: >
+      Aggregated loan portfolio risk metrics by segment.
+      Grain: one row per (loan_type, bddk_group, branch_id, currency).
+      Used for portfolio risk monitoring dashboards.
+    meta:
+      owner: "credit-risk@bank.com.tr"
+    columns:
+      - name: loan_type
+        tests: [not_null]
+      - name: bddk_group
+        tests: [not_null]
+      - name: branch_id
+      - name: currency
+      - name: loan_count
+      - name: total_principal_try
+      - name: total_outstanding_try
+      - name: total_provision_try
+      - name: total_collateral_try
+      - name: npl_ratio
+        description: "NPL outstanding / total outstanding"
+      - name: coverage_ratio
+        description: "Total provisions / NPL outstanding"
+      - name: snapshot_date

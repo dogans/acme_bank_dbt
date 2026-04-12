@@ -1,0 +1,87 @@
+version: 2
+
+models:
+
+  - name: int_customer_accounts
+    description: >
+      Customer-level account aggregation. One row per customer.
+      Summarises account counts, total balances by type,
+      and overall deposit position.
+    columns:
+      - name: customer_id
+        tests: [unique, not_null]
+      - name: total_account_count
+      - name: active_account_count
+      - name: total_balance_try
+        description: "Sum of all account balances in TRY (FX converted)"
+      - name: demand_deposit_balance_try
+      - name: time_deposit_balance_try
+      - name: savings_balance_try
+      - name: fx_balance_try
+      - name: has_demand_deposit
+      - name: has_time_deposit
+      - name: has_fx_account
+
+  - name: int_loan_performance
+    description: >
+      Loan-level performance metrics. One row per loan.
+      Calculates repayment rate, overdue amounts, and
+      projected provisions.
+    columns:
+      - name: loan_id
+        tests: [unique, not_null]
+      - name: customer_id
+        tests: [not_null]
+      - name: total_scheduled_amount
+      - name: total_paid_amount
+      - name: total_overdue_amount
+      - name: repayment_rate
+        description: "paid / scheduled (0–1)"
+      - name: overdue_installment_count
+      - name: paid_installment_count
+      - name: pending_installment_count
+      - name: max_days_late
+      - name: bddk_group
+      - name: provision_rate
+      - name: outstanding_principal
+      - name: provision_amount
+
+  - name: int_transaction_daily_summary
+    description: >
+      Daily transaction summary per account.
+      Aggregates debit/credit counts and amounts by day.
+    columns:
+      - name: account_id
+        tests: [not_null]
+      - name: transaction_date
+        tests: [not_null]
+      - name: debit_count
+      - name: credit_count
+      - name: total_debit_try
+      - name: total_credit_try
+      - name: net_flow_try
+      - name: transaction_count
+
+  - name: int_customer_risk_profile
+    description: >
+      Customer-level risk aggregation. Combines credit score,
+      loan portfolio, and card utilisation into a single risk view.
+    columns:
+      - name: customer_id
+        tests: [unique, not_null]
+      - name: kkb_score
+      - name: internal_score
+      - name: risk_class
+      - name: pd_rate
+      - name: lgd_rate
+      - name: total_ead_try
+      - name: total_expected_loss_try
+      - name: total_loan_exposure_try
+      - name: npl_exposure_try
+      - name: total_card_limit_try
+      - name: total_card_used_try
+      - name: card_utilization_rate
+      - name: composite_risk_score
+        description: >
+          Composite score (0-100). Lower = riskier.
+          Blend of KKB score (normalised), internal score, and DPD status.

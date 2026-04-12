@@ -1,0 +1,65 @@
+version: 2
+
+models:
+
+  - name: stg_card_system__credit_cards
+    description: "Cleaned credit card master records."
+    columns:
+      - name: card_key
+        tests: [unique, not_null]
+      - name: card_id
+        tests: [unique, not_null]
+      - name: customer_id
+        tests: [not_null]
+      - name: card_type
+        tests:
+          - accepted_values:
+              values: ["CLASSIC", "GOLD", "PLATINUM", "BUSINESS", "UNIVERSITY"]
+      - name: credit_limit
+        tests: [not_null]
+      - name: available_limit
+      - name: last_statement_amount
+      - name: minimum_payment_amount
+      - name: payment_due_date
+      - name: expiry_date
+      - name: status
+        tests:
+          - accepted_values:
+              values: ["ACTIVE", "BLOCKED", "CANCELLED", "LOST", "STOLEN"]
+      - name: is_active
+      - name: utilization_rate
+        description: "Used limit / total credit limit (0-1)"
+      - name: updated_at
+
+  - name: stg_card_system__card_transactions
+    description: "Cleaned card transactions. Incremental on rec_update_dt."
+    config:
+      materialized: incremental
+      unique_key: card_transaction_id
+      incremental_strategy: merge
+    columns:
+      - name: card_transaction_key
+        tests: [unique, not_null]
+      - name: card_transaction_id
+        tests: [unique, not_null]
+      - name: card_id
+        tests: [not_null]
+      - name: transaction_date
+        tests: [not_null]
+      - name: transaction_type
+        tests:
+          - accepted_values:
+              values: ["PURCHASE", "CASH_ADVANCE", "REFUND", "INSTALLMENT_PAYMENT"]
+      - name: amount
+        tests: [not_null]
+      - name: currency
+        tests: [not_null]
+      - name: amount_try
+      - name: installment_count
+      - name: merchant_name
+      - name: merchant_category_code
+      - name: status
+        tests:
+          - accepted_values:
+              values: ["SUCCESS", "CANCELLED", "REFUNDED", "PENDING"]
+      - name: updated_at

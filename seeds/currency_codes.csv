@@ -1,0 +1,8 @@
+currency_code,currency_name,currency_name_tr,try_rate,is_active,last_updated
+TRY,Turkish Lira,Türk Lirası,1.0,1,2024-01-01
+USD,US Dollar,Amerikan Doları,32.50,1,2024-01-01
+EUR,Euro,Euro,35.20,1,2024-01-01
+GBP,British Pound,İngiliz Sterlini,41.10,1,2024-01-01
+CHF,Swiss Franc,İsviçre Frangı,37.80,1,2024-01-01
+JPY,Japanese Yen,Japon Yeni,0.22,1,2024-01-01
+XAU,Gold (troy oz),Altın (troy ons),65000.0,1,2024-01-01

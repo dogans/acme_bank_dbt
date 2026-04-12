@@ -1,0 +1,68 @@
+version: 2
+
+models:
+
+  - name: dim_customers
+    description: >
+      Customer dimension table (SCD Type 1).
+      Enriched with account summary, loan exposure,
+      and risk classification. Source of truth for all
+      customer-level analytics.
+    meta:
+      owner: "data-platform@bank.com.tr"
+      pii: true
+      pii_fields: ["tc_id_masked"]
+    columns:
+      - name: customer_key
+        description: "Surrogate key"
+        tests: [unique, not_null]
+      - name: customer_id
+        tests: [unique, not_null]
+      - name: customer_type
+        tests:
+          - accepted_values:
+              values: ["RETAIL", "CORPORATE", "SME", "PRIVATE", "TREASURY"]
+      - name: full_name
+        tests: [not_null]
+      - name: registration_date
+        tests: [not_null]
+      - name: status
+        tests:
+          - accepted_values:
+              values: ["ACTIVE", "PASSIVE", "CLOSED", "SUSPENDED"]
+      - name: home_branch_id
+      - name: home_branch_name
+      - name: region_code
+      - name: customer_age_years
+      - name: years_as_customer
+      - name: total_balance_try
+      - name: total_loan_exposure_try
+      - name: is_npl_customer
+        description: "1 if customer has at least one NPL loan"
+      - name: risk_class
+      - name: composite_risk_score
+      - name: is_active
+      - name: updated_at
+
+  - name: fct_customer_transactions
+    description: >
+      Fact table of customer-level daily transaction summaries.
+      Joins account owner back to customer for customer-level
+      roll-ups. Partitioned by transaction_date.
+    meta:
+      owner: "data-platform@bank.com.tr"
+    columns:
+      - name: customer_id
+        tests: [not_null]
+      - name: transaction_date
+        tests: [not_null]
+      - name: account_id
+        tests: [not_null]
+      - name: account_type
+      - name: currency
+      - name: transaction_count
+      - name: debit_count
+      - name: credit_count
+      - name: total_debit_try
+      - name: total_credit_try
+      - name: net_flow_try

@@ -1,0 +1,6 @@
+bddk_group,bddk_group_desc,bddk_group_desc_en,dpd_min,dpd_max,provision_rate,is_npl,notes
+1,Standart Nitelikli,Standard Performing,0,29,0,0,Normal performing loans
+2,Yakın İzleme,Close Monitoring,30,89,0,0,Watch list - enhanced monitoring required
+3,Tahsil İmkânı Sınırlı,Substandard,90,179,20,1,NPL - specific provision 20% minimum
+4,Tahsili Şüpheli,Doubtful,180,359,50,1,NPL - specific provision 50% minimum
+5,Zarar Niteliğindeki,Loss,360,9999,100,1,NPL - full provision required

@@ -1,0 +1,8 @@
+region_code,region_name,region_name_en,headquarters_city
+MARMARA,Marmara Bölgesi,Marmara Region,İstanbul
+EGE,Ege Bölgesi,Aegean Region,İzmir
+IC_ANADOLU,İç Anadolu Bölgesi,Central Anatolia Region,Ankara
+AKDENIZ,Akdeniz Bölgesi,Mediterranean Region,Antalya
+KARADENIZ,Karadeniz Bölgesi,Black Sea Region,Samsun
+DOGU_ANADOLU,Doğu Anadolu Bölgesi,Eastern Anatolia Region,Erzurum
+GUNEYDOGU_ANADOLU,Güneydoğu Anadolu Bölgesi,Southeastern Anatolia Region,Gaziantep

@@ -1,0 +1,32 @@
+version: 2
+
+models:
+  - name: stg_risk_system__credit_scores
+    description: >
+      Customer credit scores from KKB/Findeks and the bank's
+      internal model. Latest score per customer per calculation date.
+    columns:
+      - name: credit_score_key
+        tests: [unique, not_null]
+      - name: score_id
+        tests: [unique, not_null]
+      - name: customer_id
+        tests: [not_null]
+      - name: score_date
+        tests: [not_null]
+      - name: kkb_score
+        description: "KKB / Findeks score 0-1900 (NULL if not available)"
+      - name: internal_score
+        description: "Internal model score 0-100"
+      - name: pd_rate
+        description: "Probability of Default (0-1)"
+      - name: lgd_rate
+        description: "Loss Given Default (0-1)"
+      - name: ead_amount
+        description: "Exposure at Default in TRY"
+      - name: expected_loss
+        description: "EL = PD * LGD * EAD"
+      - name: risk_class
+        description: "AAA, AA, A, BBB, BB, B, CCC, D"
+      - name: is_latest
+        description: "1 if this is the most recent score for the customer"

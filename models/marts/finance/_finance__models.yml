@@ -1,0 +1,82 @@
+version: 2
+
+models:
+
+  - name: dim_accounts
+    description: "Account dimension — enriched with customer and branch info."
+    meta:
+      owner: "finance-analytics@bank.com.tr"
+    columns:
+      - name: account_key
+        tests: [unique, not_null]
+      - name: account_id
+        tests: [unique, not_null]
+      - name: account_number
+        tests: [unique, not_null]
+      - name: customer_id
+        tests: [not_null]
+      - name: account_type
+        tests:
+          - accepted_values:
+              values: ["DEMAND_DEPOSIT", "TIME_DEPOSIT", "SAVINGS",
+                       "FOREIGN_CURRENCY", "GOLD", "INVESTMENT"]
+      - name: currency
+        tests: [not_null]
+      - name: balance
+      - name: available_balance
+      - name: status
+      - name: open_date
+        tests: [not_null]
+      - name: branch_id
+      - name: branch_name
+      - name: region_code
+      - name: customer_type
+      - name: is_active
+
+  - name: fct_transactions
+    description: >
+      Full transaction fact table. Incremental.
+      Primary analytical table for payment, channel, and
+      revenue analytics.
+    meta:
+      owner: "finance-analytics@bank.com.tr"
+    columns:
+      - name: transaction_key
+        tests: [unique, not_null]
+      - name: transaction_id
+        tests: [unique, not_null]
+      - name: account_id
+        tests: [not_null]
+      - name: customer_id
+      - name: transaction_date
+        tests: [not_null]
+      - name: transaction_type
+      - name: channel
+      - name: amount_try
+      - name: is_debit
+      - name: is_credit
+
+  - name: fct_loans
+    description: >
+      Loan fact table with performance metrics.
+      Snapshot-point: reflects current state of each loan.
+    meta:
+      owner: "finance-analytics@bank.com.tr"
+    columns:
+      - name: loan_key
+        tests: [unique, not_null]
+      - name: loan_id
+        tests: [unique, not_null]
+      - name: customer_id
+        tests: [not_null]
+      - name: loan_type
+      - name: principal_amount
+        tests: [not_null]
+      - name: outstanding_principal
+      - name: interest_rate
+      - name: bddk_group
+      - name: is_npl
+      - name: provision_amount
+      - name: repayment_rate
+      - name: days_past_due
+      - name: branch_id

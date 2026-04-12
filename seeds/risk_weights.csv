@@ -1,0 +1,13 @@
+risk_category,risk_category_desc,risk_weight_pct,regulatory_basis
+SOVEREIGN,Central Government & TCMB,0,Basel III
+INTERBANK_DEPOSITS,Bank Deposits (rated),20,Basel III
+RETAIL,Retail Exposures,75,Basel III
+RESIDENTIAL_MORTGAGE,Residential Mortgage LTV<=80%,35,Basel III
+RESIDENTIAL_MORTGAGE_HIGH_LTV,Residential Mortgage LTV>80%,75,Basel III
+CORPORATE,Corporate Exposures,100,Basel III
+SME_CORPORATE,SME Corporate,85,Basel III CRD IV
+SME_RETAIL,SME Retail,75,Basel III CRD IV
+NPL,Non-Performing Loans,150,Basel III
+OTHER,Other Assets,100,Basel III
+LETTER_OF_GUARANTEE,Letters of Guarantee (unconditional),100,BDDK
+LETTER_OF_CREDIT,Letters of Credit,20,BDDK

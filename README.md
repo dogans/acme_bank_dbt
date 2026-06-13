@@ -17,6 +17,23 @@ dbt build                           # run + snapshot + test (all green)
 
 That's it — `db/acme_bank.duckdb` now holds the raw data and all models/marts.
 
+### Seeing the SQL a model produces
+
+After `dbt run`/`dbt build`, dbt writes the compiled SQL to `target/`:
+
+```bash
+# Pure business-logic SQL (ref()/source()/macros resolved, no CREATE wrapper)
+cat target/compiled/acme_bank_dbt/models/staging/core_banking/stg_core_banking__customers.sql
+
+# Exact SQL sent to the DB (includes the CREATE VIEW/TABLE wrapper)
+cat target/run/acme_bank_dbt/models/staging/core_banking/stg_core_banking__customers.sql
+
+dbt compile --select <model>          # produce the SQL without touching the DB
+dbt show     --select <model> --limit 20   # preview the resulting rows
+```
+
+More debugging tips: `docs/dbt_cheatsheet.md`.
+
 ### Other databases
 
 ```bash

@@ -232,17 +232,15 @@ Custom tests in `tests/`:
 
 ## Macros
 
+Every macro in the repo is actually used (no dead helpers):
+
 | Macro | File | Purpose |
 |-------|------|---------|
-| `today`, `month_start`, `days_between`, `add_days`, `years_since` | cross_db | Cross-database date helpers |
+| `today`, `month_start`, `quarter_start`, `days_between`, `add_days`, `years_since` | cross_db | Cross-database date helpers |
 | `proper_case`, `year_of`, `str_length`, `str_substr` | cross_db | Cross-database scalar helpers |
 | `generate_schema_name` | generate_schema_name | Schema naming across envs |
-| `safe_divide` | utils | Division with zero-guard |
-| `dpd_bucket` | utils | Standard DPD bucketing |
-| `bddk_group_desc` | utils | BDDK group descriptions |
 | `mask_tckn` | utils | Turkish National ID masking (PII) |
-| `try_convert` | utils | FX → TRY conversion |
-| `npl_ratio`, `coverage_ratio`, `kkb_score_band` | financial_calculations | Financial metrics |
+| `dpd_bucket` | utils | Standard DPD bucketing |
 
 ## Cross-database design
 
@@ -283,6 +281,6 @@ dbt compile --select analyses/nim_trend
 | `dbt-duckdb` | default / reference + CI adapter | `dbt build` |
 | `dbt-postgres` / `dbt-sqlserver` / `dbt-oracle` | other backends | `--target …` |
 | `dbt-colibri` | Column-level lineage dashboard | `make lineage` |
-| `dbt_utils` / `audit_helper` / `codegen` | dbt packages | — |
+| `dbt_utils` / `codegen` | dbt packages | — |
 | `sqlfluff` | SQL linting (DuckDB dialect) | `make lint-sql` |
 | `ruff` / `pytest` | Python lint + generator tests | `make py-test` |

@@ -1,33 +1,9 @@
 /*
   utils.sql
   ═════════
-  General-purpose, cross-database utility macros.
-
-  Dialect-specific scalar functions live in cross_db.sql; date helpers
-  (month_start, quarter_start, days_between, add_days, years_since) live there
-  too. This file holds the domain-flavoured helpers used across the project.
+  Domain helper macros used across the project. Cross-database scalar/date
+  helpers live in cross_db.sql.
 */
-
-
--- ──────────────────────────────────────────────────────────────────────────
--- safe_divide: numerator / denominator, returning default when the
---              denominator is zero or null. Avoids divide-by-zero errors.
--- ──────────────────────────────────────────────────────────────────────────
-{% macro safe_divide(numerator, denominator, default_value='null') %}
-    case
-        when coalesce({{ denominator }}, 0) = 0
-        then {{ default_value }}
-        else {{ numerator }} / {{ denominator }}
-    end
-{% endmacro %}
-
-
--- ──────────────────────────────────────────────────────────────────────────
--- coalesce_zero: coalesce a numeric column to 0.
--- ──────────────────────────────────────────────────────────────────────────
-{% macro coalesce_zero(col) %}
-    coalesce({{ col }}, 0)
-{% endmacro %}
 
 
 -- ──────────────────────────────────────────────────────────────────────────
@@ -38,20 +14,6 @@
     case
         when {{ str_length('trim(' ~ col ~ ')') }} = 11
         then {{ dbt.concat(["'***'", str_substr('trim(' ~ col ~ ')', 10, 2)]) }}
-        else null
-    end
-{% endmacro %}
-
-
--- ──────────────────────────────────────────────────────────────────────────
--- try_convert: convert an FX amount to TRY using a rate column.
---              Returns the original amount when the currency is already TRY,
---              and null when the rate is missing/zero.
--- ──────────────────────────────────────────────────────────────────────────
-{% macro try_convert(amount_col, currency_col, rate_col) %}
-    case
-        when upper({{ currency_col }}) = 'TRY' then {{ amount_col }}
-        when coalesce({{ rate_col }}, 0) > 0   then {{ amount_col }} * {{ rate_col }}
         else null
     end
 {% endmacro %}
@@ -71,20 +33,5 @@
         when {{ dpd_col }} between 181 and 360  then '181-360 DPD'
         when {{ dpd_col }} > 360                then '360+ DPD'
         else 'UNKNOWN'
-    end
-{% endmacro %}
-
-
--- ──────────────────────────────────────────────────────────────────────────
--- bddk_group_desc: human-readable BDDK group description (Turkish).
--- ──────────────────────────────────────────────────────────────────────────
-{% macro bddk_group_desc(group_col) %}
-    case {{ group_col }}
-        when 1 then 'Standart Nitelikli'
-        when 2 then 'Yakın İzleme'
-        when 3 then 'Tahsil İmkânı Sınırlı'
-        when 4 then 'Tahsili Şüpheli'
-        when 5 then 'Zarar Niteliğindeki'
-        else 'Bilinmeyen'
     end
 {% endmacro %}

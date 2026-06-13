@@ -31,3 +31,6 @@ __pycache__/
 # Claude Code — local AI-assistant guide & settings (not shipped in the package)
 CLAUDE.md
 .claude/
+
+# dbt anonymous-user id (machine-local)
+.user.yml

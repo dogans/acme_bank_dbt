@@ -40,15 +40,6 @@
 
 
 -- ──────────────────────────────────────────────────────────────────────────
--- to_date_safe: strip any time component, returning a DATE.
--- Replaces Oracle's trunc(<col>) for date columns.
--- ──────────────────────────────────────────────────────────────────────────
-{% macro to_date_safe(col) -%}
-    cast({{ col }} as date)
-{%- endmacro %}
-
-
--- ──────────────────────────────────────────────────────────────────────────
 -- proper_case: title-case a string (cosmetic — names only).
 -- initcap exists on PostgreSQL/Oracle; DuckDB & SQL Server lack it, so we
 -- fall back to a trimmed passthrough there.

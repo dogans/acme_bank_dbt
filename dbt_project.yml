@@ -23,13 +23,6 @@ log-path: "logs"
 # Global model defaults
 # ──────────────────────────────────────────────────────────
 models:
-  # Elementary's internal artifact models use TEXT / oversized VARCHAR types
-  # that are incompatible with Oracle VARCHAR2(32767) limit, and also rely on
-  # Snowflake/Postgres-specific SQL syntax. Disable them here so `dbt run`
-  # exits cleanly. The on-run-start and on-run-end hooks still execute.
-  elementary:
-    +enabled: false
-
   acme_bank_dbt:
     +persist_docs:
       relation: true
@@ -111,22 +104,7 @@ vars:
   # to the more efficient MERGE with:  dbt run --vars '{incremental_strategy: merge}'
   incremental_strategy: "delete+insert"
 
-  # Reporting currency
-  base_currency: "TRY"
-
-  # NPL threshold (days past due)
-  npl_dpd_threshold: 90
-
   # Basel III / BDDK capital-adequacy classification boundaries.
   # Externalised here so rpt_capital_adequacy carries no magic numbers.
   basel_retail_exposure_threshold_try: 1000000
   basel_high_ltv_pct: 80
-
-  # Minimum loan amount (TRY) for reporting
-  min_loan_amount_try: 1000
-
-  # BDDK reporting start date
-  bddk_reporting_start_date: "2020-01-01"
-
-  # Oracle-specific: max rows for large incremental loads
-  incremental_batch_size: 500000

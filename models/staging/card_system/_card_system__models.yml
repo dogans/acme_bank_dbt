@@ -14,7 +14,8 @@ models:
       - name: card_type
         tests:
           - accepted_values:
-              values: ["CLASSIC", "GOLD", "PLATINUM", "BUSINESS", "UNIVERSITY"]
+              arguments:
+                values: ["CLASSIC", "GOLD", "PLATINUM", "BUSINESS", "UNIVERSITY"]
       - name: credit_limit
         tests: [not_null]
       - name: available_limit
@@ -25,7 +26,8 @@ models:
       - name: status
         tests:
           - accepted_values:
-              values: ["ACTIVE", "BLOCKED", "CANCELLED", "LOST", "STOLEN"]
+              arguments:
+                values: ["ACTIVE", "BLOCKED", "CANCELLED", "LOST", "STOLEN"]
       - name: is_active
       - name: utilization_rate
         description: "Used limit / total credit limit (0-1)"
@@ -49,7 +51,8 @@ models:
       - name: transaction_type
         tests:
           - accepted_values:
-              values: ["PURCHASE", "CASH_ADVANCE", "REFUND", "INSTALLMENT_PAYMENT"]
+              arguments:
+                values: ["PURCHASE", "CASH_ADVANCE", "REFUND", "INSTALLMENT_PAYMENT"]
       - name: amount
         tests: [not_null]
       - name: currency
@@ -61,5 +64,6 @@ models:
       - name: status
         tests:
           - accepted_values:
-              values: ["SUCCESS", "CANCELLED", "REFUNDED", "PENDING"]
+              arguments:
+                values: ["SUCCESS", "CANCELLED", "REFUNDED", "PENDING"]
       - name: updated_at

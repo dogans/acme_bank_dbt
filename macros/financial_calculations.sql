@@ -1,7 +1,7 @@
 /*
   financial_calculations.sql
   ══════════════════════════
-  Reusable financial calculation macros for Turkish banking.
+  Reusable financial calculation macros for Acme Bank.
 */
 
 
@@ -25,7 +25,7 @@
 -- Calculates loan provision: outstanding * provision_rate / 100
 -- ──────────────────────────────────────────────────────────────────────────
 {% macro provision_amount(outstanding_col, rate_col) %}
-    round(nvl({{ outstanding_col }}, 0) * nvl({{ rate_col }}, 0) / 100, 2)
+    round(coalesce({{ outstanding_col }}, 0) * coalesce({{ rate_col }}, 0) / 100, 2)
 {% endmacro %}
 
 
@@ -35,7 +35,7 @@
 -- ──────────────────────────────────────────────────────────────────────────
 {% macro npl_ratio(npl_col, total_col) %}
     case
-        when nvl({{ total_col }}, 0) > 0
+        when coalesce({{ total_col }}, 0) > 0
         then round({{ npl_col }} / {{ total_col }} * 100, 4)
         else null
     end
@@ -48,7 +48,7 @@
 -- ──────────────────────────────────────────────────────────────────────────
 {% macro coverage_ratio(provision_col, npl_col) %}
     case
-        when nvl({{ npl_col }}, 0) > 0
+        when coalesce({{ npl_col }}, 0) > 0
         then round({{ provision_col }} / {{ npl_col }} * 100, 4)
         else null
     end
@@ -61,7 +61,7 @@
 -- ──────────────────────────────────────────────────────────────────────────
 {% macro loan_to_deposit_ratio(loans_col, deposits_col) %}
     case
-        when nvl({{ deposits_col }}, 0) > 0
+        when coalesce({{ deposits_col }}, 0) > 0
         then round({{ loans_col }} / {{ deposits_col }} * 100, 4)
         else null
     end
@@ -75,10 +75,10 @@
 -- ──────────────────────────────────────────────────────────────────────────
 {% macro weighted_average_rate(rate_col, weight_col) %}
     case
-        when sum(nvl({{ weight_col }}, 0)) > 0
+        when sum(coalesce({{ weight_col }}, 0)) > 0
         then round(
-            sum(nvl({{ rate_col }}, 0) * nvl({{ weight_col }}, 0))
-            / sum(nvl({{ weight_col }}, 0)),
+            sum(coalesce({{ rate_col }}, 0) * coalesce({{ weight_col }}, 0))
+            / sum(coalesce({{ weight_col }}, 0)),
             4
         )
         else null

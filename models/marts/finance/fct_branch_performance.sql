@@ -71,7 +71,7 @@ customers as (
         count(case when customer_type = 'CORPORATE' then 1 end) as corporate_count,
         count(case when customer_type = 'SME'      then 1 end) as sme_count,
         -- New customers this month
-        count(case when trunc(registration_date, 'MM') = trunc(sysdate, 'MM')
+        count(case when {{ month_start("registration_date") }} = {{ month_start(today()) }}
                    then 1 end)                              as new_customers_this_month
     from {{ ref('stg_core_banking__customers') }}
     group by home_branch_id
@@ -90,7 +90,7 @@ recent_txns as (
     from {{ ref('stg_core_banking__transactions') }} t
     join {{ ref('stg_core_banking__accounts') }} a
         on t.account_id = a.account_id
-    where t.transaction_date >= trunc(sysdate) - 30
+    where t.transaction_date >= {{ add_days(today(), -30) }}
     group by a.branch_id
 ),
 
@@ -102,59 +102,59 @@ final as (
         b.region_name,
         b.province_code,
         b.open_date,
-        trunc(sysdate, 'MM')                                as snapshot_month,
+        {{ month_start(today()) }}                                as snapshot_month,
 
         -- ── Customer counts ──────────────────────────────
-        nvl(c.total_customer_count, 0)                      as total_customer_count,
-        nvl(c.active_customer_count, 0)                     as active_customer_count,
-        nvl(c.new_customers_this_month, 0)                  as new_customers_this_month,
-        nvl(c.retail_count, 0)                              as retail_customer_count,
-        nvl(c.corporate_count, 0)                           as corporate_customer_count,
-        nvl(c.sme_count, 0)                                 as sme_customer_count,
+        coalesce(c.total_customer_count, 0)                      as total_customer_count,
+        coalesce(c.active_customer_count, 0)                     as active_customer_count,
+        coalesce(c.new_customers_this_month, 0)                  as new_customers_this_month,
+        coalesce(c.retail_count, 0)                              as retail_customer_count,
+        coalesce(c.corporate_count, 0)                           as corporate_customer_count,
+        coalesce(c.sme_count, 0)                                 as sme_customer_count,
 
         -- ── Deposits ─────────────────────────────────────
-        nvl(d.active_account_count, 0)                      as active_account_count,
-        nvl(d.total_deposit_balance, 0)                     as total_deposit_balance_try,
-        nvl(d.demand_deposit_balance, 0)                    as demand_deposit_try,
-        nvl(d.time_deposit_balance, 0)                      as time_deposit_try,
+        coalesce(d.active_account_count, 0)                      as active_account_count,
+        coalesce(d.total_deposit_balance, 0)                     as total_deposit_balance_try,
+        coalesce(d.demand_deposit_balance, 0)                    as demand_deposit_try,
+        coalesce(d.time_deposit_balance, 0)                      as time_deposit_try,
 
         -- ── Loans ────────────────────────────────────────
-        nvl(l.active_loan_count, 0)                         as active_loan_count,
-        nvl(l.total_outstanding_try, 0)                     as total_loan_outstanding_try,
-        nvl(l.npl_outstanding_try, 0)                       as npl_outstanding_try,
-        nvl(l.total_provisions_try, 0)                      as total_provisions_try,
-        nvl(l.npl_ratio_pct, 0)                             as npl_ratio_pct,
-        nvl(l.avg_interest_rate, 0)                         as avg_loan_interest_rate,
+        coalesce(l.active_loan_count, 0)                         as active_loan_count,
+        coalesce(l.total_outstanding_try, 0)                     as total_loan_outstanding_try,
+        coalesce(l.npl_outstanding_try, 0)                       as npl_outstanding_try,
+        coalesce(l.total_provisions_try, 0)                      as total_provisions_try,
+        coalesce(l.npl_ratio_pct, 0)                             as npl_ratio_pct,
+        coalesce(l.avg_interest_rate, 0)                         as avg_loan_interest_rate,
 
         -- Loan-to-Deposit ratio
         case
-            when nvl(d.total_deposit_balance, 0) > 0
+            when coalesce(d.total_deposit_balance, 0) > 0
             then round(
-                nvl(l.total_outstanding_try, 0)
+                coalesce(l.total_outstanding_try, 0)
                 / d.total_deposit_balance * 100, 2
             )
             else null
         end                                                 as loan_to_deposit_ratio_pct,
 
         -- ── Transactions ─────────────────────────────────
-        nvl(rt.txn_count_30d, 0)                            as txn_count_30d,
-        nvl(rt.txn_volume_30d_try, 0)                       as txn_volume_30d_try,
-        nvl(rt.mobile_txn_30d, 0)                           as mobile_txn_30d,
-        nvl(rt.internet_txn_30d, 0)                         as internet_txn_30d,
-        nvl(rt.branch_txn_30d, 0)                           as branch_txn_30d,
-        nvl(rt.atm_txn_30d, 0)                              as atm_txn_30d,
+        coalesce(rt.txn_count_30d, 0)                            as txn_count_30d,
+        coalesce(rt.txn_volume_30d_try, 0)                       as txn_volume_30d_try,
+        coalesce(rt.mobile_txn_30d, 0)                           as mobile_txn_30d,
+        coalesce(rt.internet_txn_30d, 0)                         as internet_txn_30d,
+        coalesce(rt.branch_txn_30d, 0)                           as branch_txn_30d,
+        coalesce(rt.atm_txn_30d, 0)                              as atm_txn_30d,
 
         -- Digital share of transactions
         case
-            when nvl(rt.txn_count_30d, 0) > 0
+            when coalesce(rt.txn_count_30d, 0) > 0
             then round(
-                (nvl(rt.mobile_txn_30d, 0) + nvl(rt.internet_txn_30d, 0))
+                (coalesce(rt.mobile_txn_30d, 0) + coalesce(rt.internet_txn_30d, 0))
                 / rt.txn_count_30d * 100, 2
             )
             else 0
         end                                                 as digital_txn_share_pct,
 
-        trunc(sysdate)                                      as snapshot_date
+        {{ today() }}                                      as snapshot_date
 
     from branches b
     left join deposits    d  on b.branch_id = d.branch_id

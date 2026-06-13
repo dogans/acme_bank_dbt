@@ -17,7 +17,7 @@ txns as (
         account_id,
         transaction_type,
         transaction_date,
-        trunc(transaction_date, 'MM')       as transaction_month,
+        {{ month_start("transaction_date") }}       as transaction_month,
         amount_try,
         is_credit,
         is_debit
@@ -63,6 +63,22 @@ monthly as (
             then abs(t.amount_try)
             else 0
         end), 2)                            as fee_income_try,
+
+        -- Net interest income (income minus expense)
+        round(
+            sum(case
+                when t.transaction_type = 'FAIZ'
+                     and a.account_type not in ('DEMAND_DEPOSIT','TIME_DEPOSIT','SAVINGS')
+                     and t.is_credit = 1
+                then abs(t.amount_try) else 0
+            end)
+            - sum(case
+                when t.transaction_type = 'FAIZ'
+                     and a.account_type in ('DEMAND_DEPOSIT','TIME_DEPOSIT','SAVINGS')
+                     and t.is_debit = 1
+                then abs(t.amount_try) else 0
+            end),
+        2)                                  as net_interest_income_try,
 
         count(*)                            as txn_count
 

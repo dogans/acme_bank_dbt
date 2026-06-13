@@ -19,7 +19,7 @@ with_el as (
             as credit_score_key,
         skor_id                                 as score_id,
         musteri_id                              as customer_id,
-        trunc(hesaplama_tarihi)                 as score_date,
+        cast(hesaplama_tarihi as date)                 as score_date,
 
         -- ── KKB / Findeks score (0–1900) ─────────────────
         case
@@ -44,13 +44,15 @@ with_el as (
             else null
         end                                     as lgd_rate,
 
-        nvl(ead_tutari, 0)                      as ead_amount,
+        coalesce(ead_tutari, 0)                      as ead_amount,
 
         -- Expected Loss = PD * LGD * EAD
+        -- Cast the PD*LGD product to a bounded numeric first: three raw decimals
+        -- multiplied together blow past DuckDB's DECIMAL(38) width even though
+        -- the values are small. Bounded numeric keeps it exact and portable.
         round(
-            nvl(pd_orani, 0)
-            * nvl(lgd_orani, 0)
-            * nvl(ead_tutari, 0),
+            cast(coalesce(pd_orani, 0) * coalesce(lgd_orani, 0) as {{ dbt.type_numeric() }})
+            * coalesce(ead_tutari, 0),
             2
         )                                       as expected_loss,
 

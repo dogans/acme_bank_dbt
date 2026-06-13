@@ -22,13 +22,13 @@ cleaned as (
             as branch_key,
         s.sube_id                               as branch_id,
         trim(s.sube_kodu)                       as branch_code,
-        initcap(trim(s.sube_adi))               as branch_name,
+        {{ proper_case("trim(s.sube_adi)") }}               as branch_name,
         trim(s.bolge_kodu)                      as region_code,
-        br.region_name                          as region_name,
+        br.region_name,
         s.il_kodu                               as province_code,
-        initcap(trim(s.ilce))                   as district,
+        {{ proper_case("trim(s.ilce)") }}                   as district,
         trim(s.adres)                           as address,
-        trunc(s.acilis_tarihi)                  as open_date,
+        cast(s.acilis_tarihi as date)                  as open_date,
 
         case upper(trim(s.status_kodu))
             when 'AKTIF'         then 'ACTIVE'

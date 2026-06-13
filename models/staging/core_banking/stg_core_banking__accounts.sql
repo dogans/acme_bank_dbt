@@ -36,13 +36,13 @@ cleaned as (
         upper(trim(para_birimi))                as currency,
 
         -- ── Balances ─────────────────────────────────────
-        nvl(bakiye, 0)                          as balance,
-        nvl(bloke_tutar, 0)                     as blocked_amount,
-        nvl(bakiye, 0) - nvl(bloke_tutar, 0)   as available_balance,
+        coalesce(bakiye, 0)                          as balance,
+        coalesce(bloke_tutar, 0)                     as blocked_amount,
+        coalesce(bakiye, 0) - coalesce(bloke_tutar, 0)   as available_balance,
 
         -- ── Dates ────────────────────────────────────────
-        trunc(hesap_acilis_tarihi)              as open_date,
-        trunc(hesap_kapanma_tarihi)             as close_date,
+        cast(hesap_acilis_tarihi as date)              as open_date,
+        cast(hesap_kapanma_tarihi as date)             as close_date,
 
         -- ── Status ───────────────────────────────────────
         case status_kodu

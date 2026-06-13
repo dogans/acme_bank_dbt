@@ -1,6 +1,28 @@
-# Turkish Bank dbt Project
+# Acme Bank dbt Project
 
-A production-grade dbt project for a Turkish commercial bank running on Oracle Database.
+A production-grade dbt project for a Turkish commercial bank. **Database-agnostic** —
+the same models run on **DuckDB, PostgreSQL, SQL Server (2022+), and Oracle** via a
+cross-database macro layer. DuckDB is the default and needs zero setup.
+
+## Quickstart (DuckDB — no server)
+
+```bash
+pip install -r requirements.txt
+dbt deps
+python -m db.generator.cli          # generate + load synthetic source data
+dbt seed                            # load reference seeds
+dbt build                           # run + snapshot + test (all green)
+```
+
+That's it — `db/acme_bank.duckdb` now holds the raw data and all models/marts.
+
+### Other databases
+
+```bash
+make db-up                          # start Postgres + SQL Server (Docker)
+python -m db.generator.cli --target postgres
+dbt build --target postgres         # or --target sqlserver / oracle
+```
 
 ## Architecture
 
@@ -90,44 +112,22 @@ team member can view the latest column lineage without running dbt locally.
 
 ---
 
-## Setup
+## Synthetic data generator
 
-### 1. Install dependencies
-
-```bash
-pip install -r requirements.txt   # installs dbt-oracle + dbt-colibri
-dbt deps
-```
-
-### 2. Configure environment variables
+`db/generator` is a small, functional Python package that creates realistic,
+internally-consistent Core Banking / Card / Risk data and loads it into any
+backend (one SQLAlchemy code path for all dialects).
 
 ```bash
-export DBT_ORACLE_USER=dbt_user
-export DBT_ORACLE_PASSWORD=secret
-export DBT_ORACLE_HOST=db.yourbank.com.tr
-export DBT_ORACLE_SERVICE=BANKPDB
+python -m db.generator.cli --target duckdb --customers 2000   # default
+python -m db.generator.cli --target postgres --customers 5000
+
+pytest -m "not performance"     # generator unit + loader tests
+ruff check .                    # lint
 ```
 
-Copy `profiles.yml` to `~/.dbt/profiles.yml` or set `DBT_PROFILES_DIR=.`
-
-### 3. Test connection
-
-```bash
-dbt debug
-```
-
-### 4. Load seed reference data
-
-```bash
-dbt seed
-```
-
-### 5. Run full project
-
-```bash
-dbt run
-dbt test
-```
+Reference values (FX rates, BDDK provision rates) mirror the seeds, so the
+generated data is consistent with the thresholds the models join to.
 
 ## Running Specific Layers
 
@@ -208,37 +208,48 @@ Custom tests in `tests/`:
 
 | Macro | File | Purpose |
 |-------|------|---------|
-| `generate_schema_name` | oracle_utils | Schema naming convention across envs |
-| `safe_divide` | oracle_utils | Division with zero-guard |
-| `dpd_bucket` | oracle_utils | Standard DPD bucketing |
-| `bddk_group_desc` | oracle_utils | BDDK group descriptions |
-| `mask_tckn` | oracle_utils | Turkish National ID masking (PII) |
-| `try_convert` | oracle_utils | FX → TRY conversion |
-| `npl_ratio` | financial_calculations | NPL ratio % |
-| `coverage_ratio` | financial_calculations | Provision coverage % |
-| `kkb_score_band` | financial_calculations | KKB score risk bands |
+| `today`, `month_start`, `days_between`, `add_days`, `years_since` | cross_db | Cross-database date helpers |
+| `proper_case`, `year_of`, `str_length`, `str_substr` | cross_db | Cross-database scalar helpers |
+| `generate_schema_name` | generate_schema_name | Schema naming across envs |
+| `safe_divide` | utils | Division with zero-guard |
+| `dpd_bucket` | utils | Standard DPD bucketing |
+| `bddk_group_desc` | utils | BDDK group descriptions |
+| `mask_tckn` | utils | Turkish National ID masking (PII) |
+| `try_convert` | utils | FX → TRY conversion |
+| `npl_ratio`, `coverage_ratio`, `kkb_score_band` | financial_calculations | Financial metrics |
+
+## Cross-database design
+
+Models contain **no vendor-specific SQL**. Every divergent function is routed
+through `macros/cross_db.sql` (dispatched with `adapter.dispatch`) or dbt's own
+cross-db macros (`dbt.date_trunc`, `dbt.dateadd`, `dbt.concat`, …). Incremental
+strategy is `var('incremental_strategy')` (default `delete+insert`; Oracle can
+override to `merge`). See `CLAUDE.md > Databases` for the full do/don't table.
 
 ## PII Handling
 
-Fields containing personally identifiable information:
-- `tc_kimlik_no` (Turkish National ID) — masked to last 2 digits in staging, never exposed in marts
-- `full_name` — available in marts but access-controlled via Oracle VPD policies
+- `tc_kimlik_no` (Turkish National ID) — masked to last 2 digits via the
+  `mask_tckn()` macro in staging; never exposed in marts.
+- `full_name` — available in `dim_*` only, access-controlled (Oracle VPD in prod).
 
-## Oracle Notes
+## Ad-hoc analyses
 
-- Adapter: `dbt-oracle` (see `requirements.txt`)
-- Uses `MERGE` for incremental strategy
-- `SYSDATE` / `TRUNC` / `NVL` / `MONTHS_BETWEEN` throughout
-- Schema = Oracle user/schema; each layer gets its own schema
-- `GRANT SELECT ON {{ this }} TO BDDK_REPORTER` post-hook on regulatory tables
+`analyses/` holds exploratory SQL (NPL vintage, deposit concentration, NIM
+trend, segment profitability). Like the models, they are dialect-neutral.
+Compile, then run the result in your SQL client / BI tool:
+
+```bash
+dbt compile --select analyses/nim_trend
+# → target/compiled/acme_bank_dbt/analyses/nim_trend.sql
+```
 
 ## Toolchain Summary
 
 | Tool | Purpose | How to run |
 |------|---------|-----------|
-| `dbt-oracle` | dbt adapter for Oracle DB | `dbt run` |
+| `dbt-duckdb` | default / reference + CI adapter | `dbt build` |
+| `dbt-postgres` / `dbt-sqlserver` / `dbt-oracle` | other backends | `--target …` |
 | `dbt-colibri` | Column-level lineage dashboard | `make lineage` |
-| `dbt_utils` | Surrogate keys, date helpers | dbt package |
-| `audit_helper` | Row-count / value diffing | dbt package |
-| `codegen` | Auto-generate source YAML | dbt package |
-| `sqlfluff` | SQL linting | `make lint` |
+| `dbt_utils` / `audit_helper` / `codegen` | dbt packages | — |
+| `sqlfluff` | SQL linting (DuckDB dialect) | `make lint-sql` |
+| `ruff` / `pytest` | Python lint + generator tests | `make py-test` |

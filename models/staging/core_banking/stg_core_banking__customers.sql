@@ -38,24 +38,25 @@ cleaned as (
         end                                     as customer_type,
 
         -- ── PII — mask TC Kimlik No ──────────────────────
-        -- Retain last 2 digits only; hash stored separately for de-dup
-        case
-            when length(trim(tc_kimlik_no)) = 11
-            then '***' || substr(trim(tc_kimlik_no), 10, 2)
-            else null
-        end                                     as tc_id_masked,
+        -- Retain last 2 digits only (single source of truth: mask_tckn macro)
+        {{ mask_tckn('tc_kimlik_no') }}         as tc_id_masked,
 
         trim(vergi_no)                          as tax_number,
 
         -- ── Name fields ──────────────────────────────────
-        initcap(trim(adi))                      as first_name,
-        initcap(trim(soyadi))                   as last_name,
-        initcap(trim(adi)) || ' '
-            || initcap(trim(soyadi))            as full_name,
+        {{ proper_case("trim(adi)") }}                      as first_name,
+        {{ proper_case("trim(soyadi)") }}                   as last_name,
+        -- Corporate customers have no surname; coalesce so the concat never
+        -- yields NULL (standard-SQL || propagates NULL, unlike Oracle's ||).
+        trim({{ dbt.concat([
+            "coalesce(" ~ proper_case("trim(adi)") ~ ", '')",
+            "' '",
+            "coalesce(" ~ proper_case("trim(soyadi)") ~ ", '')"]) }})
+                                                as full_name,
 
         -- ── Dates ────────────────────────────────────────
-        trunc(dogum_tarihi)                     as date_of_birth,
-        trunc(kayit_tarihi)                     as registration_date,
+        cast(dogum_tarihi as date)                     as date_of_birth,
+        cast(kayit_tarihi as date)                     as registration_date,
 
         -- ── Status mapping ───────────────────────────────
         case status_kodu
@@ -74,17 +75,13 @@ cleaned as (
 
         case
             when musteri_tipi = 'BIREYSEL' and dogum_tarihi is not null
-            then trunc(
-                    months_between(trunc(sysdate), trunc(dogum_tarihi)) / 12
-                 )
+            then {{ years_since('dogum_tarihi') }}
             else null
         end                                     as customer_age_years,
 
         case
             when kayit_tarihi is not null
-            then trunc(
-                    months_between(trunc(sysdate), trunc(kayit_tarihi)) / 12
-                 )
+            then {{ years_since('kayit_tarihi') }}
             else null
         end                                     as years_as_customer,
 

@@ -1,4 +1,4 @@
-name: dbt CI
+name: CI
 
 on:
   pull_request:
@@ -6,196 +6,96 @@ on:
   push:
     branches: [main, master]
 
-# Cancel in-progress runs on new push to the same PR/branch
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # CI runs entirely on DuckDB — no external database or credentials needed.
+  DBT_TARGET: duckdb
+  DBT_PROFILES_DIR: .
+
 jobs:
   # ──────────────────────────────────────────────────────────────────────
-  # 1. Lint — fast gate, no DB needed
+  # 1. Python: lint + unit tests for the data generator
   # ──────────────────────────────────────────────────────────────────────
-  lint:
-    name: SQL Lint (SQLFluff)
+  python:
+    name: Python (ruff + pytest)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: pip
-
-      - name: Install linting deps
-        run: pip install sqlfluff sqlfluff-templater-dbt dbt-oracle
-
-      - name: Install dbt packages
-        run: dbt deps
-
-      - name: Lint models
-        run: sqlfluff lint models/ --dialect ansi --templater dbt --format github-annotation
-        env:
-          DBT_PROFILES_DIR: .
-          DBT_ORACLE_USER: ${{ secrets.DBT_ORACLE_USER_CI }}
-          DBT_ORACLE_PASSWORD: ${{ secrets.DBT_ORACLE_PASSWORD_CI }}
-          DBT_ORACLE_HOST: ${{ secrets.DBT_ORACLE_HOST_CI }}
-          DBT_ORACLE_SERVICE: ${{ secrets.DBT_ORACLE_SERVICE_CI }}
+      - run: pip install -r requirements.txt
+      - name: Ruff
+        run: ruff check .
+      - name: Pytest
+        run: pytest -m "not performance"
 
   # ──────────────────────────────────────────────────────────────────────
-  # 2. dbt compile — validates SQL parses without running against the DB
+  # 2. dbt: lint → build → freshness  (DuckDB)
   # ──────────────────────────────────────────────────────────────────────
-  compile:
-    name: dbt Compile
+  dbt:
+    name: dbt build & test (DuckDB)
     runs-on: ubuntu-latest
-    needs: lint
+    needs: python
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: pip
+      - run: pip install -r requirements.txt
+      - run: dbt deps
 
-      - name: Install Oracle Instant Client
-        run: |
-          sudo apt-get install -y libaio1
-          wget -q https://download.oracle.com/otn_software/linux/instantclient/2112000/instantclient-basiclite-linux.x64-21.12.0.0.0dbru.zip
-          unzip -q instantclient-basiclite-linux.x64-21.12.0.0.0dbru.zip -d /opt/oracle
-          echo "/opt/oracle/instantclient_21_12" >> $GITHUB_PATH
-          echo "LD_LIBRARY_PATH=/opt/oracle/instantclient_21_12:$LD_LIBRARY_PATH" >> $GITHUB_ENV
+      - name: SQLFluff lint
+        run: sqlfluff lint models/ --dialect duckdb --templater dbt
 
-      - name: Install Python dependencies
-        run: pip install -r requirements.txt
+      - name: Generate source data
+        run: python -m db.generator.cli --target duckdb --customers 1000
 
-      - name: Install dbt packages
-        run: dbt deps
+      - name: dbt seed
+        run: dbt seed
 
-      - name: dbt compile
-        run: dbt compile
-        env:
-          DBT_PROFILES_DIR: .
-          DBT_ORACLE_USER: ${{ secrets.DBT_ORACLE_USER_CI }}
-          DBT_ORACLE_PASSWORD: ${{ secrets.DBT_ORACLE_PASSWORD_CI }}
-          DBT_ORACLE_HOST: ${{ secrets.DBT_ORACLE_HOST_CI }}
-          DBT_ORACLE_SERVICE: ${{ secrets.DBT_ORACLE_SERVICE_CI }}
+      - name: dbt source freshness
+        run: dbt source freshness
 
-  # ──────────────────────────────────────────────────────────────────────
-  # 3. dbt run + test — full pipeline against CI database
-  # ──────────────────────────────────────────────────────────────────────
-  run-and-test:
-    name: dbt Run & Test
-    runs-on: ubuntu-latest
-    needs: compile
-    environment: ci
-    steps:
-      - uses: actions/checkout@v4
+      - name: dbt build (run + test + snapshot)
+        run: dbt build
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-          cache: pip
-
-      - name: Install Oracle Instant Client
-        run: |
-          sudo apt-get install -y libaio1
-          wget -q https://download.oracle.com/otn_software/linux/instantclient/2112000/instantclient-basiclite-linux.x64-21.12.0.0.0dbru.zip
-          unzip -q instantclient-basiclite-linux.x64-21.12.0.0.0dbru.zip -d /opt/oracle
-          echo "/opt/oracle/instantclient_21_12" >> $GITHUB_PATH
-          echo "LD_LIBRARY_PATH=/opt/oracle/instantclient_21_12:$LD_LIBRARY_PATH" >> $GITHUB_ENV
-
-      - name: Install Python dependencies
-        run: pip install -r requirements.txt
-
-      - name: Install dbt packages
-        run: dbt deps
-
-      - name: Load seeds
-        run: dbt seed --target ci
-        env:
-          DBT_PROFILES_DIR: .
-          DBT_ORACLE_USER: ${{ secrets.DBT_ORACLE_USER_CI }}
-          DBT_ORACLE_PASSWORD: ${{ secrets.DBT_ORACLE_PASSWORD_CI }}
-          DBT_ORACLE_HOST: ${{ secrets.DBT_ORACLE_HOST_CI }}
-          DBT_ORACLE_SERVICE: ${{ secrets.DBT_ORACLE_SERVICE_CI }}
-
-      - name: dbt run (staging + intermediate)
-        run: dbt run --target ci --select staging intermediate
-        env:
-          DBT_PROFILES_DIR: .
-          DBT_ORACLE_USER: ${{ secrets.DBT_ORACLE_USER_CI }}
-          DBT_ORACLE_PASSWORD: ${{ secrets.DBT_ORACLE_PASSWORD_CI }}
-          DBT_ORACLE_HOST: ${{ secrets.DBT_ORACLE_HOST_CI }}
-          DBT_ORACLE_SERVICE: ${{ secrets.DBT_ORACLE_SERVICE_CI }}
-
-      - name: dbt run (marts)
-        run: dbt run --target ci --select marts
-        env:
-          DBT_PROFILES_DIR: .
-          DBT_ORACLE_USER: ${{ secrets.DBT_ORACLE_USER_CI }}
-          DBT_ORACLE_PASSWORD: ${{ secrets.DBT_ORACLE_PASSWORD_CI }}
-          DBT_ORACLE_HOST: ${{ secrets.DBT_ORACLE_HOST_CI }}
-          DBT_ORACLE_SERVICE: ${{ secrets.DBT_ORACLE_SERVICE_CI }}
-
-      - name: dbt test
-        run: dbt test --target ci
-        env:
-          DBT_PROFILES_DIR: .
-          DBT_ORACLE_USER: ${{ secrets.DBT_ORACLE_USER_CI }}
-          DBT_ORACLE_PASSWORD: ${{ secrets.DBT_ORACLE_PASSWORD_CI }}
-          DBT_ORACLE_HOST: ${{ secrets.DBT_ORACLE_HOST_CI }}
-          DBT_ORACLE_SERVICE: ${{ secrets.DBT_ORACLE_SERVICE_CI }}
-
-      - name: Upload test results
+      - name: Upload run results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: dbt-test-results
+          name: dbt-run-results
           path: target/run_results.json
 
   # ──────────────────────────────────────────────────────────────────────
-  # 4. Column lineage — generate and publish dashboard as artifact
+  # 3. Column lineage dashboard (dbt-colibri) — on merge only
   # ──────────────────────────────────────────────────────────────────────
   lineage:
-    name: Column Lineage (dbt-colibri)
+    name: Column lineage (dbt-colibri)
     runs-on: ubuntu-latest
-    needs: run-and-test
-    if: github.event_name == 'push'   # Only on merge, not every PR commit
+    needs: dbt
+    if: github.event_name == 'push'
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: pip
-
-      - name: Install Oracle Instant Client
+      - run: pip install -r requirements.txt
+      - run: dbt deps
+      - name: Generate artifacts
         run: |
-          sudo apt-get install -y libaio1
-          wget -q https://download.oracle.com/otn_software/linux/instantclient/2112000/instantclient-basiclite-linux.x64-21.12.0.0.0dbru.zip
-          unzip -q instantclient-basiclite-linux.x64-21.12.0.0.0dbru.zip -d /opt/oracle
-          echo "/opt/oracle/instantclient_21_12" >> $GITHUB_PATH
-          echo "LD_LIBRARY_PATH=/opt/oracle/instantclient_21_12:$LD_LIBRARY_PATH" >> $GITHUB_ENV
-
-      - name: Install Python dependencies
-        run: pip install -r requirements.txt
-
-      - name: Install dbt packages
-        run: dbt deps
-
-      - name: Generate dbt artifacts
-        run: |
-          dbt compile --target ci
-          dbt docs generate --target ci
-        env:
-          DBT_PROFILES_DIR: .
-          DBT_ORACLE_USER: ${{ secrets.DBT_ORACLE_USER_CI }}
-          DBT_ORACLE_PASSWORD: ${{ secrets.DBT_ORACLE_PASSWORD_CI }}
-          DBT_ORACLE_HOST: ${{ secrets.DBT_ORACLE_HOST_CI }}
-          DBT_ORACLE_SERVICE: ${{ secrets.DBT_ORACLE_SERVICE_CI }}
-
-      - name: Generate column lineage dashboard
+          python -m db.generator.cli --target duckdb --customers 1000
+          dbt seed
+          dbt run
+          dbt docs generate
+      - name: Build lineage dashboard
         run: colibri generate
-
       - name: Upload lineage dashboard
         uses: actions/upload-artifact@v4
         with:

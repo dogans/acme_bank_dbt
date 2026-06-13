@@ -8,8 +8,8 @@
     - prod:  use the schema configured in dbt_project.yml exactly
              (e.g. "staging" → STAGING, "marts" → MARTS)
     - dev:   prefix with developer's target schema
-             (e.g. DEV_TURKISH_BANK_STAGING)
-    - ci:    prefix with CI_ (e.g. CI_TURKISH_BANK_STAGING)
+             (e.g. DEV_ACME_BANK_STAGING)
+    - ci:    prefix with CI_ (e.g. CI_ACME_BANK_STAGING)
 
   Oracle schema names are always UPPERCASED.
 */

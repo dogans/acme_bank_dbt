@@ -1,0 +1,73 @@
+# ──────────────────────────────────────────────────────────────────────────
+# Local databases for the Acme Bank dbt project.
+#
+#   docker compose up -d postgres            # PostgreSQL
+#   docker compose up -d sqlserver mssql-init# SQL Server 2022 (+ create DB)
+#   docker compose --profile oracle up -d    # Oracle Free (opt-in, heavy)
+#
+# DuckDB needs no container — it is a local file (the default target).
+# After the DB is healthy:  python -m db.generator.cli --target <db>
+# ──────────────────────────────────────────────────────────────────────────
+services:
+
+  postgres:
+    image: postgres:16
+    container_name: acme-postgres
+    environment:
+      POSTGRES_USER: acme
+      POSTGRES_PASSWORD: acme
+      POSTGRES_DB: acme_bank
+    ports:
+      - "${DBT_PG_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U acme -d acme_bank"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: acme-sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "Acme_Strong_Pass1"
+      MSSQL_PID: "Developer"
+    ports:
+      - "1433:1433"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  # One-shot: create the acme_bank database once SQL Server is healthy.
+  mssql-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: acme-sqlserver-init
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    entrypoint:
+      - /bin/bash
+      - -c
+      - >
+        /opt/mssql-tools18/bin/sqlcmd -S sqlserver -U sa -P "Acme_Strong_Pass1" -C
+        -Q "IF DB_ID('acme_bank') IS NULL CREATE DATABASE acme_bank;"
+    restart: "no"
+
+  # Opt-in Oracle Free (run with: docker compose --profile oracle up -d)
+  oracle:
+    image: gvenzl/oracle-free:23-slim
+    container_name: acme-oracle
+    profiles: ["oracle"]
+    environment:
+      ORACLE_PASSWORD: acme
+      APP_USER: acme
+      APP_USER_PASSWORD: acme
+    ports:
+      - "1521:1521"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 20

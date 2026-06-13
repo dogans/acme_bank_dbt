@@ -18,7 +18,8 @@ models:
       - name: account_type
         tests:
           - accepted_values:
-              values: ["DEMAND_DEPOSIT", "TIME_DEPOSIT", "SAVINGS",
+              arguments:
+                values: ["DEMAND_DEPOSIT", "TIME_DEPOSIT", "SAVINGS",
                        "FOREIGN_CURRENCY", "GOLD", "INVESTMENT"]
       - name: currency
         tests: [not_null]

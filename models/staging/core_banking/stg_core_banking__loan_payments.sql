@@ -11,7 +11,7 @@
   config(
     materialized         = 'incremental',
     unique_key           = 'payment_id',
-    incremental_strategy = 'merge',
+    incremental_strategy = var('incremental_strategy'),
     on_schema_change     = 'sync_all_columns'
   )
 }}
@@ -38,19 +38,19 @@ cleaned as (
         vade_no                                 as installment_number,
 
         -- ── Dates ────────────────────────────────────────
-        trunc(planlanan_odeme_tarihi)           as scheduled_payment_date,
-        trunc(gerceklesen_odeme_tarihi)         as actual_payment_date,
+        cast(planlanan_odeme_tarihi as date)           as scheduled_payment_date,
+        cast(gerceklesen_odeme_tarihi as date)         as actual_payment_date,
 
         -- ── Amounts ──────────────────────────────────────
-        nvl(planlanan_tutar, 0)                 as scheduled_amount,
-        nvl(odenen_tutar, 0)                    as paid_amount,
-        nvl(anapara_tutari, 0)                  as principal_portion,
-        nvl(faiz_tutari, 0)                     as interest_portion,
-        nvl(gecikme_faizi, 0)                   as late_interest,
+        coalesce(planlanan_tutar, 0)                 as scheduled_amount,
+        coalesce(odenen_tutar, 0)                    as paid_amount,
+        coalesce(anapara_tutari, 0)                  as principal_portion,
+        coalesce(faiz_tutari, 0)                     as interest_portion,
+        coalesce(gecikme_faizi, 0)                   as late_interest,
 
         -- Remaining unpaid
-        nvl(planlanan_tutar, 0)
-            - nvl(odenen_tutar, 0)              as unpaid_amount,
+        coalesce(planlanan_tutar, 0)
+            - coalesce(odenen_tutar, 0)              as unpaid_amount,
 
         -- ── Status ───────────────────────────────────────
         case upper(trim(odeme_durumu))
@@ -66,8 +66,7 @@ cleaned as (
         case
             when gerceklesen_odeme_tarihi is not null
                  and gerceklesen_odeme_tarihi > planlanan_odeme_tarihi
-            then trunc(gerceklesen_odeme_tarihi)
-                 - trunc(planlanan_odeme_tarihi)
+            then {{ days_between('cast(gerceklesen_odeme_tarihi as date)', 'cast(planlanan_odeme_tarihi as date)') }}
             else null
         end                                     as days_late,
 

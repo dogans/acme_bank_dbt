@@ -37,9 +37,9 @@ cleaned as (
         end                                     as loan_type,
 
         -- ── Amounts ──────────────────────────────────────
-        nvl(ana_para, 0)                        as principal_amount,
-        nvl(kalan_anapara, 0)                   as outstanding_principal,
-        nvl(faiz_orani, 0)                      as interest_rate,
+        coalesce(ana_para, 0)                        as principal_amount,
+        coalesce(kalan_anapara, 0)                   as outstanding_principal,
+        coalesce(faiz_orani, 0)                      as interest_rate,
 
         -- ── Interest type ────────────────────────────────
         case upper(trim(faiz_turu))
@@ -49,23 +49,23 @@ cleaned as (
         end                                     as interest_type,
 
         -- ── Dates ────────────────────────────────────────
-        trunc(vade_tarihi)                      as maturity_date,
-        trunc(kullandirma_tarihi)               as disbursement_date,
-        trunc(son_odeme_tarihi)                 as last_payment_date,
+        cast(vade_tarihi as date)                      as maturity_date,
+        cast(kullandirma_tarihi as date)               as disbursement_date,
+        cast(son_odeme_tarihi as date)                 as last_payment_date,
 
         -- ── Risk ─────────────────────────────────────────
-        nvl(gecikme_gunu, 0)                    as days_past_due,
-        to_number(bddk_grubu)                   as bddk_group,
-        nvl(karsilik_orani, 0)                  as provision_rate,
+        coalesce(gecikme_gunu, 0)                    as days_past_due,
+        cast(bddk_grubu as integer)                   as bddk_group,
+        coalesce(karsilik_orani, 0)                  as provision_rate,
 
         -- Provision amount = outstanding * provision rate
         round(
-            nvl(kalan_anapara, 0)
-            * nvl(karsilik_orani, 0) / 100,
+            coalesce(kalan_anapara, 0)
+            * coalesce(karsilik_orani, 0) / 100,
             2
         )                                       as provision_amount,
 
-        nvl(teminat_degeri, 0)                  as collateral_value,
+        coalesce(teminat_degeri, 0)                  as collateral_value,
 
         upper(trim(para_birimi))                as currency,
         sube_id                                 as branch_id,
@@ -81,23 +81,24 @@ cleaned as (
 
         -- ── Derived flags ────────────────────────────────
         case
-            when to_number(bddk_grubu) >= 3 then 1
+            when cast(bddk_grubu as integer) >= 3 then 1
             else 0
         end                                     as is_npl,
 
         case
-            when trunc(vade_tarihi) < trunc(sysdate) then 1
+            when cast(vade_tarihi as date) < {{ today() }} then 1
             else 0
         end                                     as is_matured,
 
         -- Days until maturity (negative = already matured)
-        trunc(vade_tarihi) - trunc(sysdate)     as days_to_maturity,
+        {{ days_between('cast(vade_tarihi as date)', today()) }}
+                                                as days_to_maturity,
 
         -- Loan-to-value ratio (LTV) — only meaningful when collateral exists
         case
-            when nvl(teminat_degeri, 0) > 0
+            when coalesce(teminat_degeri, 0) > 0
             then round(
-                nvl(kalan_anapara, 0) / teminat_degeri * 100,
+                coalesce(kalan_anapara, 0) / teminat_degeri * 100,
                 2
             )
             else null

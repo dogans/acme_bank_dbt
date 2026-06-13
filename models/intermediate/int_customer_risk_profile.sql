@@ -69,28 +69,28 @@ combined as (
         s.expected_loss                             as total_expected_loss_try,
 
         -- ── Loan exposure ────────────────────────────────
-        nvl(ls.total_loan_exposure_try, 0)          as total_loan_exposure_try,
-        nvl(ls.npl_exposure_try, 0)                 as npl_exposure_try,
-        nvl(ls.worst_bddk_group, 1)                 as worst_bddk_group,
-        nvl(ls.max_dpd, 0)                          as max_dpd,
-        nvl(ls.active_loan_count, 0)                as active_loan_count,
+        coalesce(ls.total_loan_exposure_try, 0)          as total_loan_exposure_try,
+        coalesce(ls.npl_exposure_try, 0)                 as npl_exposure_try,
+        coalesce(ls.worst_bddk_group, 1)                 as worst_bddk_group,
+        coalesce(ls.max_dpd, 0)                          as max_dpd,
+        coalesce(ls.active_loan_count, 0)                as active_loan_count,
 
         -- ── Card exposure ────────────────────────────────
-        nvl(cs.total_card_limit_try, 0)             as total_card_limit_try,
-        nvl(cs.total_card_used_try, 0)              as total_card_used_try,
-        nvl(cs.card_utilization_rate, 0)            as card_utilization_rate,
+        coalesce(cs.total_card_limit_try, 0)             as total_card_limit_try,
+        coalesce(cs.total_card_used_try, 0)              as total_card_used_try,
+        coalesce(cs.card_utilization_rate, 0)            as card_utilization_rate,
 
         -- ── Composite risk score ─────────────────────────
         greatest(0,
             least(100,
                 -- KKB component (40 pts)
-                nvl(s.kkb_score, 950) / 1900.0 * 40
+                coalesce(s.kkb_score, 950) / 1900.0 * 40
                 -- Internal score component (30 pts)
-                + nvl(s.internal_score, 50) * 0.30
+                + coalesce(s.internal_score, 50) * 0.30
                 -- BDDK group penalty (-5 per group above 1)
-                - greatest(0, nvl(ls.worst_bddk_group, 1) - 1) * 5
+                - greatest(0, coalesce(ls.worst_bddk_group, 1) - 1) * 5
                 -- Card utilisation penalty (up to -10 pts)
-                - nvl(cs.card_utilization_rate, 0) / 100.0 * 10
+                - coalesce(cs.card_utilization_rate, 0) / 100.0 * 10
             )
         )                                           as composite_risk_score
 

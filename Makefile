@@ -1,117 +1,110 @@
 # ──────────────────────────────────────────────────────────────────────────
-# Makefile — Turkish Bank dbt project
+# Makefile — Acme Bank dbt project (multi-database)
 #
-# Usage:
-#   make install       Install all Python dependencies
-#   make setup         Full first-time setup
-#   make run           Run all models
-#   make test          Run all tests
-#   make lineage       Generate column-level lineage dashboard
-#   make ci            Full CI pipeline (run + test + lineage)
+# Pick a backend with TARGET (default: duckdb — zero setup):
+#   make build                  # DuckDB
+#   make build TARGET=postgres  # Postgres (run `make db-up` first)
+#
+#   make help                   # list all targets
 # ──────────────────────────────────────────────────────────────────────────
 
-.PHONY: install setup seed run test lint lineage lineage-light docs ci clean help
+TARGET ?= duckdb
+CUSTOMERS ?= 2000
 
-# ── Install ────────────────────────────────────────────────────────────────
+.PHONY: install setup db-up db-down gen-data seed run build test freshness \
+        snapshot lint lint-sql py-test test-all lineage lineage-light docs \
+        ci clean help
+
+# ── Setup ──────────────────────────────────────────────────────────────────
 install:
 	pip install -r requirements.txt
 	dbt deps
 
-# ── First-time setup ───────────────────────────────────────────────────────
-setup: install
-	dbt debug
-	dbt seed
+setup: install gen-data seed
+	dbt debug --target $(TARGET)
 
-# ── dbt commands ───────────────────────────────────────────────────────────
+# ── Local databases (Docker) ────────────────────────────────────────────────
+db-up:
+	docker compose up -d postgres sqlserver mssql-init
+
+db-down:
+	docker compose down
+
+# ── Generate + load synthetic source data ──────────────────────────────────
+gen-data:
+	python -m db.generator.cli --target $(TARGET) --customers $(CUSTOMERS)
+
+# ── dbt ─────────────────────────────────────────────────────────────────────
 seed:
-	dbt seed
+	dbt seed --target $(TARGET)
 
 run:
-	dbt run
+	dbt run --target $(TARGET)
 
-run-staging:
-	dbt run --select staging
-
-run-marts:
-	dbt run --select marts
-
-run-regulatory:
-	dbt run --select tag:regulatory
-
-run-incremental:
-	dbt run --select tag:incremental
+snapshot:
+	dbt snapshot --target $(TARGET)
 
 test:
-	dbt test
+	dbt test --target $(TARGET)
 
-test-staging:
-	dbt test --select staging
+freshness:
+	dbt source freshness --target $(TARGET)
 
-test-marts:
-	dbt test --select marts
+# Full pipeline: seed + run + snapshot + test in dependency order
+build:
+	dbt build --target $(TARGET)
 
-# ── dbt docs (node-level lineage — built into dbt) ─────────────────────────
+# ── Linting & Python tests ──────────────────────────────────────────────────
+lint: lint-sql
+	ruff check .
+
+lint-sql:
+	sqlfluff lint models/ --dialect duckdb --templater dbt
+
+py-test:
+	pytest -m "not performance"
+
+test-all: py-test build
+
+# ── dbt docs (node-level lineage) ───────────────────────────────────────────
 docs:
-	dbt docs generate
+	dbt docs generate --target $(TARGET)
 	dbt docs serve
 
-# ── Column-level lineage with dbt-colibri ─────────────────────────────────
-#
-# Steps:
-#   1. dbt compile  → generates target/manifest.json
-#   2. dbt docs generate → generates target/catalog.json
-#   3. colibri generate → reads both, produces dist/index.html
-#
-lineage: _ensure_artifacts
+# ── Column-level lineage (dbt-colibri) ──────────────────────────────────────
+lineage: _artifacts
 	colibri generate
-	@echo ""
-	@echo "Column lineage dashboard ready: dist/index.html"
-	@echo "Open it with: open dist/index.html"
+	@echo "Lineage dashboard ready: dist/index.html"
 
-# Same as lineage but smaller output file (recommended for large projects)
-lineage-light: _ensure_artifacts
+lineage-light: _artifacts
 	colibri generate --light
-	@echo ""
-	@echo "Column lineage dashboard (light) ready: dist/index.html"
 
-# Generate artifacts first if they don't exist / are stale
-_ensure_artifacts:
-	dbt compile
-	dbt docs generate
+_artifacts:
+	dbt compile --target $(TARGET)
+	dbt docs generate --target $(TARGET)
 
-# ── Lint ───────────────────────────────────────────────────────────────────
-lint:
-	sqlfluff lint models/ --dialect ansi --templater dbt
-
-lint-fix:
-	sqlfluff fix models/ --dialect ansi --templater dbt
-
-# ── CI pipeline ────────────────────────────────────────────────────────────
-# Runs: seed → compile → run → test → lineage
-ci: seed run test lineage
+# ── Full local CI (mirror of .github/workflows/ci.yml) ──────────────────────
+ci: lint py-test gen-data seed freshness build lineage
 	@echo "CI pipeline complete."
 
-# ── Clean ──────────────────────────────────────────────────────────────────
+# ── Clean ───────────────────────────────────────────────────────────────────
 clean:
-	rm -rf target/ dbt_packages/ logs/ dist/
+	rm -rf target/ dbt_packages/ logs/ dist/ db/*.duckdb db/*.duckdb.wal
+	find . -type d -name __pycache__ -prune -exec rm -rf {} +
 
-# ── Help ───────────────────────────────────────────────────────────────────
 help:
 	@echo ""
-	@echo "Turkish Bank dbt — available targets:"
+	@echo "Acme Bank dbt — targets (set TARGET=duckdb|postgres|sqlserver|oracle):"
 	@echo ""
-	@echo "  install         Install Python deps + dbt packages"
-	@echo "  setup           First-time setup (install + debug + seed)"
-	@echo "  run             dbt run (all models)"
-	@echo "  run-staging     Run staging layer only"
-	@echo "  run-marts       Run marts layer only"
-	@echo "  run-regulatory  Run regulatory reports only"
-	@echo "  test            dbt test (all)"
-	@echo "  docs            Generate + serve dbt docs (node lineage)"
-	@echo "  lineage         Generate column-level lineage via dbt-colibri"
-	@echo "  lineage-light   Same but smaller file (big projects)"
-	@echo "  lint            SQLFluff lint"
-	@echo "  lint-fix        SQLFluff auto-fix"
-	@echo "  ci              Full CI pipeline"
-	@echo "  clean           Remove target/, dist/, logs/"
+	@echo "  install        Install Python deps + dbt packages"
+	@echo "  setup          install + generate data + seed + dbt debug"
+	@echo "  db-up/db-down  Start/stop Postgres + SQL Server via Docker"
+	@echo "  gen-data       Generate & load synthetic source data (CUSTOMERS=$(CUSTOMERS))"
+	@echo "  seed/run/test/snapshot/freshness/build   dbt commands"
+	@echo "  lint           SQLFluff + ruff"
+	@echo "  py-test        pytest (generator unit tests)"
+	@echo "  test-all       py-test + dbt build"
+	@echo "  lineage        Column-level lineage dashboard (dbt-colibri)"
+	@echo "  ci             Full local pipeline"
+	@echo "  clean          Remove target/, dist/, local duckdb files, caches"
 	@echo ""

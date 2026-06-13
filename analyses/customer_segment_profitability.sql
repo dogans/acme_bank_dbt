@@ -63,13 +63,13 @@ segment_summary as (
         round(sum(c.total_loan_exposure_try), 2) as total_loan_try,
 
         -- Revenue
-        round(avg(nvl(lr.monthly_interest_income_est_try, 0)), 2)
+        round(avg(coalesce(lr.monthly_interest_income_est_try, 0)), 2)
                                             as avg_monthly_interest_income_try,
 
         -- Risk
-        round(avg(nvl(r.total_expected_loss_try, 0)), 2)
+        round(avg(coalesce(r.total_expected_loss_try, 0)), 2)
                                             as avg_expected_loss_try,
-        round(sum(nvl(r.total_expected_loss_try, 0)), 2)
+        round(sum(coalesce(r.total_expected_loss_try, 0)), 2)
                                             as total_expected_loss_try,
 
         -- NPL rate

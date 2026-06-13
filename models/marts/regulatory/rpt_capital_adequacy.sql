@@ -39,18 +39,18 @@ loan_asset_class as (
         l.customer_type,
         l.loan_type,
         l.outstanding_principal_try                 as gross_exposure_try,
-        nvl(l.collateral_value, 0)                  as collateral_try,
+        coalesce(l.collateral_value, 0)                  as collateral_try,
 
-        -- Basel III / BDDK asset class
+        -- Basel III / BDDK asset class (thresholds come from project vars)
         case
             when l.customer_type = 'RETAIL'
-                 and l.outstanding_principal_try <= 1000000
+                 and l.outstanding_principal_try <= {{ var('basel_retail_exposure_threshold_try') }}
             then 'RETAIL'
             when l.loan_type = 'MORTGAGE'
-                 and l.ltv_ratio <= 80
+                 and l.ltv_ratio <= {{ var('basel_high_ltv_pct') }}
             then 'RESIDENTIAL_MORTGAGE'
             when l.loan_type = 'MORTGAGE'
-                 and l.ltv_ratio > 80
+                 and l.ltv_ratio > {{ var('basel_high_ltv_pct') }}
             then 'RESIDENTIAL_MORTGAGE_HIGH_LTV'
             when l.customer_type in ('CORPORATE', 'SME')
             then 'CORPORATE'
@@ -77,13 +77,13 @@ loan_rwa as (
                                                     as net_exposure_try,
 
         -- Risk weight from seed table
-        nvl(rw.risk_weight_pct, 100)                as risk_weight_pct,
+        coalesce(rw.risk_weight_pct, 100)                as risk_weight_pct,
 
         -- RWA = net exposure * risk weight
         round(
             (la.gross_exposure_try
              - least(la.collateral_try, la.gross_exposure_try))
-            * nvl(rw.risk_weight_pct, 100) / 100,
+            * coalesce(rw.risk_weight_pct, 100) / 100,
             2
         )                                           as risk_weighted_assets_try
 
@@ -94,7 +94,7 @@ loan_rwa as (
 -- ── Step 2: Aggregate by asset class ──────────────────────────────────
 rwa_by_class as (
     select
-        trunc(sysdate)                              as report_date,
+        {{ today() }}                              as report_date,
         asset_class,
         risk_weight_pct,
         round(sum(gross_exposure_try), 2)           as gross_exposure_try,
@@ -108,19 +108,28 @@ rwa_by_class as (
 ),
 
 -- ── Step 3: Add interbank / deposit RWA (simplified) ──────────────────
+-- Risk weight sourced from the risk_weights seed (INTERBANK_DEPOSITS).
+interbank_weight as (
+    select risk_weight_pct
+    from risk_weights
+    where risk_category = 'INTERBANK_DEPOSITS'
+),
+
 deposit_rwa as (
     select
-        trunc(sysdate)                              as report_date,
+        {{ today() }}                              as report_date,
         'INTERBANK_DEPOSITS'                        as asset_class,
-        20                                          as risk_weight_pct,
-        round(sum(balance), 2)                      as gross_exposure_try,
+        w.risk_weight_pct,
+        round(sum(a.balance), 2)                    as gross_exposure_try,
         0                                           as credit_risk_mitigation_try,
-        round(sum(balance), 2)                      as net_exposure_try,
-        round(sum(balance) * 0.20, 2)               as risk_weighted_assets_try,
+        round(sum(a.balance), 2)                    as net_exposure_try,
+        round(sum(a.balance) * w.risk_weight_pct / 100, 2) as risk_weighted_assets_try,
         count(*)                                    as exposure_count
-    from accounts
-    where account_type = 'DEMAND_DEPOSIT'
-      and currency = 'TRY'
+    from accounts a
+    cross join interbank_weight w
+    where a.account_type = 'DEMAND_DEPOSIT'
+      and a.currency = 'TRY'
+    group by w.risk_weight_pct
 ),
 
 final as (

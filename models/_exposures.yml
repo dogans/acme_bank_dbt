@@ -1,0 +1,52 @@
+version: 2
+
+# Exposures document how marts are consumed downstream. They make those
+# consumers first-class nodes in the DAG and column-level lineage, and let
+# `dbt build --select +exposure:<name>` rebuild everything a deliverable needs.
+
+exposures:
+
+  - name: bddk_regulatory_submission
+    label: "BDDK Monthly Regulatory Submission"
+    type: application
+    maturity: high
+    url: https://www.bddk.org.tr
+    description: >
+      Monthly regulatory package filed with the BDDK: NPL report, capital
+      adequacy (SYR) and liquidity coverage (LKO). Generated from the
+      regulatory marts and submitted via the supervisory reporting portal.
+    depends_on:
+      - ref('rpt_bddk_npl')
+      - ref('rpt_capital_adequacy')
+      - ref('rpt_liquidity_coverage_ratio')
+    owner:
+      name: Regulatory Reporting Team
+      email: regulatory-reporting@bank.com.tr
+
+  - name: branch_network_dashboard
+    label: "Branch Network Performance Dashboard"
+    type: dashboard
+    maturity: high
+    description: >
+      BI dashboard used by regional managers and the ALCO committee to track
+      deposits, loans, NIM, LDR, and digital adoption per branch.
+    depends_on:
+      - ref('fct_branch_performance')
+      - ref('fct_net_interest_margin')
+    owner:
+      name: Finance Analytics
+      email: finance-analytics@bank.com.tr
+
+  - name: crm_churn_campaigns
+    label: "CRM Proactive Retention Campaigns"
+    type: application
+    maturity: medium
+    description: >
+      The CRM team consumes customer churn signals to drive proactive
+      retention outreach for at-risk high-value customers.
+    depends_on:
+      - ref('fct_customer_churn_signals')
+      - ref('dim_customers')
+    owner:
+      name: CRM & Retention
+      email: crm@bank.com.tr

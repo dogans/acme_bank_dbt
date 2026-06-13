@@ -1,0 +1,74 @@
+# ──────────────────────────────────────────────────────────────────────────
+# dbt Profiles — Acme Bank (multi-database)
+#
+# The same models run on DuckDB, PostgreSQL, SQL Server, and Oracle. Pick a
+# target with `--target` (default: duckdb, which needs zero setup):
+#
+#   dbt build                       # DuckDB  (default)
+#   dbt build --target postgres
+#   dbt build --target sqlserver
+#   dbt build --target oracle
+#
+# All secrets come from environment variables (see .env.example) — this file
+# contains NO credentials and is safe to commit. Spin up Postgres/SQL Server
+# with `docker compose up -d` first (see docker-compose.yml).
+# ──────────────────────────────────────────────────────────────────────────
+
+acme_bank:
+  target: "{{ env_var('DBT_TARGET', 'duckdb') }}"
+
+  outputs:
+
+    # ── DuckDB — local file, zero setup. Reference target + CI + tests. ──────
+    duckdb:
+      type: duckdb
+      path: "{{ env_var('DBT_DUCKDB_PATH', 'db/acme_bank.duckdb') }}"
+      schema: main
+      # DuckDB is a single-writer file DB; keep threads modest so parallel
+      # incremental writes don't hit transaction conflicts.
+      threads: 4
+
+    # ── PostgreSQL ──────────────────────────────────────────────────────────
+    postgres:
+      type: postgres
+      host: "{{ env_var('DBT_PG_HOST', 'localhost') }}"
+      port: "{{ env_var('DBT_PG_PORT', '5432') | int }}"
+      user: "{{ env_var('DBT_PG_USER', 'acme') }}"
+      password: "{{ env_var('DBT_PG_PASSWORD', 'acme') }}"
+      dbname: "{{ env_var('DBT_PG_DATABASE', 'acme_bank') }}"
+      schema: public
+      threads: 8
+
+    # ── SQL Server 2022+ (dbt-sqlserver) ────────────────────────────────────
+    sqlserver:
+      type: sqlserver
+      driver: "{{ env_var('DBT_MSSQL_DRIVER', 'ODBC Driver 18 for SQL Server') }}"
+      server: "{{ env_var('DBT_MSSQL_HOST', 'localhost') }}"
+      port: "{{ env_var('DBT_MSSQL_PORT', '1433') | int }}"
+      database: "{{ env_var('DBT_MSSQL_DATABASE', 'acme_bank') }}"
+      schema: dbo
+      user: "{{ env_var('DBT_MSSQL_USER', 'sa') }}"
+      password: "{{ env_var('DBT_MSSQL_PASSWORD', 'Acme_Strong_Pass1') }}"
+      encrypt: true
+      trust_cert: true
+      threads: 8
+
+    # ── Oracle 19c+ (dbt-oracle) ────────────────────────────────────────────
+    oracle:
+      type: oracle
+      user: "{{ env_var('DBT_ORACLE_USER', 'acme') }}"
+      pass: "{{ env_var('DBT_ORACLE_PASSWORD', 'acme') }}"
+      protocol: TCP
+      host: "{{ env_var('DBT_ORACLE_HOST', 'localhost') }}"
+      port: "{{ env_var('DBT_ORACLE_PORT', '1521') | int }}"
+      service: "{{ env_var('DBT_ORACLE_SERVICE', 'XEPDB1') }}"
+      database: "{{ env_var('DBT_ORACLE_SERVICE', 'XEPDB1') }}"
+      schema: "{{ env_var('DBT_ORACLE_SCHEMA', 'ACME') }}"
+      threads: 4
+
+    # ── CI — DuckDB in a throwaway path ─────────────────────────────────────
+    ci:
+      type: duckdb
+      path: "{{ env_var('DBT_DUCKDB_PATH', 'db/acme_bank_ci.duckdb') }}"
+      schema: main
+      threads: 4

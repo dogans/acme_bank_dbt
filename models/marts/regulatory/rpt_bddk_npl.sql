@@ -19,14 +19,10 @@ npl_loans as (
     select * from {{ ref('fct_npl_classification') }}
 ),
 
--- Report period = first day of the current month
-report_period as (
-    select trunc(sysdate, 'MM') as report_period from dual
-),
-
 aggregated as (
     select
-        rp.report_period,
+        -- Report period = first day of the current month
+        {{ month_start(today()) }}                  as report_period,
 
         -- ── BDDK loan type mapping ────────────────────────
         -- BDDK groups loans as: Bireysel / Ticari / Diğer
@@ -61,7 +57,7 @@ aggregated as (
         round(sum(n.outstanding_principal_try), 2)  as gross_npl_try,
         round(sum(n.provision_amount_try), 2)       as provision_try,
         round(sum(n.net_exposure_try), 2)           as net_npl_try,
-        round(sum(nvl(n.collateral_value, 0)), 2)   as collateral_try,
+        round(sum(coalesce(n.collateral_value, 0)), 2)   as collateral_try,
 
         -- DPD breakdown within NPL
         count(case when n.days_past_due between 90 and 180  then 1 end)
@@ -72,9 +68,8 @@ aggregated as (
                                                     as dpd_360_plus_count
 
     from npl_loans n
-    cross join report_period rp
     group by
-        rp.report_period,
+        {{ month_start(today()) }},
         case n.loan_type
             when 'CONSUMER'          then 'BIREYSEL_KREDI'
             when 'MORTGAGE'          then 'KONUT_KREDISI'

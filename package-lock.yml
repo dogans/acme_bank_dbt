@@ -8,4 +8,7 @@ packages:
   - name: codegen
     package: dbt-labs/codegen
     version: 0.14.0
-sha1_hash: 470b770ad1e38f90dbc9a4cf467d7bfaceacb107
+  - name: elementary
+    package: elementary-data/elementary
+    version: 0.23.0
+sha1_hash: 96f6f9d347abac4084741efacfc41fd3a917363c

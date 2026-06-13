@@ -21,7 +21,8 @@ models:
       - name: customer_type
         tests:
           - accepted_values:
-              values: ["RETAIL", "CORPORATE", "SME", "PRIVATE", "TREASURY"]
+              arguments:
+                values: ["RETAIL", "CORPORATE", "SME", "PRIVATE", "TREASURY"]
       - name: full_name
         tests: [not_null]
       - name: registration_date
@@ -29,7 +30,8 @@ models:
       - name: status
         tests:
           - accepted_values:
-              values: ["ACTIVE", "PASSIVE", "CLOSED", "SUSPENDED"]
+              arguments:
+                values: ["ACTIVE", "PASSIVE", "CLOSED", "SUSPENDED"]
       - name: home_branch_id
       - name: home_branch_name
       - name: region_code
@@ -60,7 +62,8 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: ["HIGH", "MEDIUM", "LOW"]
+              arguments:
+                values: ["HIGH", "MEDIUM", "LOW"]
       - name: days_since_last_txn
       - name: score_date
         tests: [not_null]

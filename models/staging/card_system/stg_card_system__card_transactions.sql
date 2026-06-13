@@ -11,7 +11,7 @@
   config(
     materialized         = 'incremental',
     unique_key           = 'card_transaction_id',
-    incremental_strategy = 'merge',
+    incremental_strategy = var('incremental_strategy'),
     on_schema_change     = 'sync_all_columns',
     tags                 = ['incremental', 'card_system']
   )
@@ -36,7 +36,7 @@ cleaned as (
         islem_id                                as card_transaction_id,
         kart_id                                 as card_id,
 
-        trunc(islem_tarihi)                     as transaction_date,
+        cast(islem_tarihi as date)                     as transaction_date,
 
         -- ── Transaction type ─────────────────────────────
         case upper(trim(islem_turu))
@@ -50,12 +50,12 @@ cleaned as (
         -- ── Amounts ──────────────────────────────────────
         abs(tutar)                              as amount,
         upper(trim(para_birimi))               as currency,
-        abs(nvl(try_karsiligi, tutar))          as amount_try,
+        abs(coalesce(try_karsiligi, tutar))          as amount_try,
 
-        nvl(taksit_sayisi, 1)                   as installment_count,
+        coalesce(taksit_sayisi, 1)                   as installment_count,
 
         -- ── Merchant ─────────────────────────────────────
-        initcap(trim(uye_isyeri_adi))          as merchant_name,
+        {{ proper_case("trim(uye_isyeri_adi)") }}          as merchant_name,
         trim(uye_isyeri_mcc)                   as merchant_category_code,
 
         -- ── Status ───────────────────────────────────────

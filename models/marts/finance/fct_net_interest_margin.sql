@@ -28,11 +28,11 @@ branches as (
 loan_assets as (
     select
         branch_id,
-        trunc(sysdate, 'MM')                as transaction_month,  -- current snapshot
+        {{ month_start(today()) }}                as transaction_month,  -- current snapshot
         sum(outstanding_principal_try)      as earning_assets_try
     from {{ ref('fct_loans') }}
     where status in ('ACTIVE', 'RESTRUCTURED')
-    group by branch_id, trunc(sysdate, 'MM')
+    group by branch_id, {{ month_start(today()) }}
 ),
 
 branch_monthly as (
@@ -81,7 +81,7 @@ with_nim as (
         -- NIM = (annual net interest income / avg earning assets) × 100
         -- We annualise monthly: × 12
         case
-            when nvl(la.earning_assets_try, 0) > 0
+            when coalesce(la.earning_assets_try, 0) > 0
             then round(
                 bm.net_interest_income_try * 12
                 / la.earning_assets_try * 100,
@@ -92,7 +92,7 @@ with_nim as (
 
         -- Cost of funds ratio
         case
-            when nvl(la.earning_assets_try, 0) > 0
+            when coalesce(la.earning_assets_try, 0) > 0
             then round(
                 bm.total_interest_expense_try * 12
                 / la.earning_assets_try * 100,
@@ -101,7 +101,7 @@ with_nim as (
             else null
         end                                     as cost_of_funds_pct,
 
-        trunc(sysdate)                          as snapshot_date
+        {{ today() }}                          as snapshot_date
 
     from branch_monthly bm
     left join loan_assets la

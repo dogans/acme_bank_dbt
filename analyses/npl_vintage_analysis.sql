@@ -5,7 +5,7 @@
   Useful for assessing underwriting quality by origination cohort.
 
   Run with: dbt compile --select analyses/npl_vintage_analysis
-  Then execute the compiled SQL in your BI tool or Oracle SQL client.
+  Then execute the compiled SQL in your BI tool or SQL client.
 */
 
 with
@@ -18,9 +18,9 @@ loan_history as (
         principal_amount,
         currency,
         disbursement_date,
-        to_char(disbursement_date, 'YYYY-MM')   as origination_month,
-        to_char(disbursement_date, 'YYYY')      as origination_year,
-        to_char(disbursement_date, 'Q')         as origination_quarter,
+        {{ month_start('disbursement_date') }}  as origination_month,
+        {{ year_of('disbursement_date') }}      as origination_year,
+        {{ quarter_start('disbursement_date') }} as origination_quarter,
         bddk_group,
         is_npl,
         days_past_due,
@@ -57,10 +57,7 @@ vintage as (
         round(
             avg(
                 case when ne.first_npl_date is not null
-                     then months_between(
-                         ne.first_npl_date,
-                         lh.disbursement_date
-                     )
+                     then {{ dbt.datediff('lh.disbursement_date', 'ne.first_npl_date', 'month') }}
                      else null end
             ),
             2

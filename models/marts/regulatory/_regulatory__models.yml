@@ -22,7 +22,8 @@ models:
       - name: bddk_group
         tests:
           - accepted_values:
-              values: [3, 4, 5]
+              arguments:
+                values: [3, 4, 5]
       - name: customer_type_category
       - name: loan_count
       - name: gross_npl_try
@@ -52,7 +53,8 @@ models:
       - name: lcr_status
         tests:
           - accepted_values:
-              values: ["PASS", "FAIL"]
+              arguments:
+                values: ["PASS", "FAIL"]
 
   - name: rpt_capital_adequacy
     description: >

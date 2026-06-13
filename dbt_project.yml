@@ -1,8 +1,8 @@
-name: "turkish_bank_dbt"
+name: "acme_bank_dbt"
 version: "1.0.0"
 config-version: 2
 
-profile: "turkish_bank"
+profile: "acme_bank"
 
 model-paths: ["models"]
 analysis-paths: ["analyses"]
@@ -17,11 +17,20 @@ clean-targets:
   - "target"
   - "dbt_packages"
 
+log-path: "logs"
+
 # ──────────────────────────────────────────────────────────
 # Global model defaults
 # ──────────────────────────────────────────────────────────
 models:
-  turkish_bank_dbt:
+  # Elementary's internal artifact models use TEXT / oversized VARCHAR types
+  # that are incompatible with Oracle VARCHAR2(32767) limit, and also rely on
+  # Snowflake/Postgres-specific SQL syntax. Disable them here so `dbt run`
+  # exits cleanly. The on-run-start and on-run-end hooks still execute.
+  elementary:
+    +enabled: false
+
+  acme_bank_dbt:
     +persist_docs:
       relation: true
       columns: true
@@ -59,33 +68,37 @@ models:
       regulatory:
         +materialized: table
         +tags: ["regulatory", "mart"]
-        +post-hook: "GRANT SELECT ON {{ this }} TO BDDK_REPORTER"
+        # Grant read access to the regulator's reporting role — Oracle prod only.
+        # Other adapters (DuckDB/Postgres/SQL Server dev) skip the grant.
+        +post-hook: "{% if target.type == 'oracle' %}GRANT SELECT ON {{ this }} TO BDDK_REPORTER{% endif %}"
 
 # ──────────────────────────────────────────────────────────
 # Seeds
 # ──────────────────────────────────────────────────────────
 seeds:
-  turkish_bank_dbt:
+  acme_bank_dbt:
     +schema: ref_data
     +tags: ["seed", "reference"]
+    # Numeric reference values are pinned to the portable `numeric` type so
+    # rates stay exact and percentage divisions don't silently become integer
+    # division (e.g. 150/100 = 1 on PostgreSQL). `numeric` maps cleanly to
+    # DuckDB/Postgres/SQL Server NUMERIC and Oracle NUMBER. We avoid Oracle-only
+    # names like VARCHAR2/NUMBER(p,s) so seeds load identically everywhere.
+    currency_codes:
+      +column_types:
+        try_rate: numeric
     loan_classification_thresholds:
       +column_types:
-        dpd_min: NUMBER
-        dpd_max: NUMBER
-        bddk_group: VARCHAR2(10)
-        provision_rate: NUMBER
-    branch_regions:
-      +column_types:
-        region_code: VARCHAR2(10)
+        provision_rate: numeric
     risk_weights:
       +column_types:
-        risk_weight_pct: NUMBER
+        risk_weight_pct: numeric
 
 # ──────────────────────────────────────────────────────────
 # Snapshots
 # ──────────────────────────────────────────────────────────
 snapshots:
-  turkish_bank_dbt:
+  acme_bank_dbt:
     +schema: snapshots
     +tags: ["snapshot"]
 
@@ -93,11 +106,21 @@ snapshots:
 # Variables
 # ──────────────────────────────────────────────────────────
 vars:
+  # Incremental strategy. delete+insert is supported on every adapter this
+  # project targets (DuckDB, PostgreSQL, SQL Server). Oracle prod can override
+  # to the more efficient MERGE with:  dbt run --vars '{incremental_strategy: merge}'
+  incremental_strategy: "delete+insert"
+
   # Reporting currency
   base_currency: "TRY"
 
   # NPL threshold (days past due)
   npl_dpd_threshold: 90
+
+  # Basel III / BDDK capital-adequacy classification boundaries.
+  # Externalised here so rpt_capital_adequacy carries no magic numbers.
+  basel_retail_exposure_threshold_try: 1000000
+  basel_high_ltv_pct: 80
 
   # Minimum loan amount (TRY) for reporting
   min_loan_amount_try: 1000

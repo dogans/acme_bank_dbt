@@ -28,7 +28,7 @@
 }}
 
 select
-    trunc(sysdate, 'MM')                    as snapshot_month,
+    {{ month_start(today()) }}                    as snapshot_month,
 
     count(*)                                as total_loans,
     count(case when status = 'ACTIVE'  then 1 end)

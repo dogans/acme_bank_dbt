@@ -21,7 +21,8 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: [3, 4, 5]
+              arguments:
+                values: [3, 4, 5]
       - name: bddk_group_desc
       - name: outstanding_principal_try
         tests: [not_null]
@@ -54,8 +55,8 @@ models:
       - name: total_outstanding_try
       - name: total_provision_try
       - name: total_collateral_try
-      - name: npl_ratio
-        description: "NPL outstanding / total outstanding"
-      - name: coverage_ratio
-        description: "Total provisions / NPL outstanding"
+      - name: npl_ratio_pct
+        description: "NPL outstanding / total outstanding × 100"
+      - name: coverage_ratio_pct
+        description: "Total provisions / NPL outstanding × 100"
       - name: snapshot_date

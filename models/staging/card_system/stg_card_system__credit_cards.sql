@@ -34,28 +34,28 @@ cleaned as (
         end                                     as card_type,
 
         -- ── Limits ───────────────────────────────────────
-        nvl(kredi_limiti, 0)                    as credit_limit,
-        nvl(mevcut_limit, 0)                    as available_limit,
+        coalesce(kredi_limiti, 0)                    as credit_limit,
+        coalesce(mevcut_limit, 0)                    as available_limit,
 
         -- Used limit
-        nvl(kredi_limiti, 0)
-            - nvl(mevcut_limit, 0)              as used_limit,
+        coalesce(kredi_limiti, 0)
+            - coalesce(mevcut_limit, 0)              as used_limit,
 
         -- Utilization rate (0–100 %)
         case
-            when nvl(kredi_limiti, 0) > 0
+            when coalesce(kredi_limiti, 0) > 0
             then round(
-                (nvl(kredi_limiti, 0) - nvl(mevcut_limit, 0))
+                (coalesce(kredi_limiti, 0) - coalesce(mevcut_limit, 0))
                 / kredi_limiti * 100,
                 2
             )
             else 0
         end                                     as utilization_rate,
 
-        nvl(son_ekstre_tutari, 0)               as last_statement_amount,
-        nvl(asgari_odeme_tutari, 0)             as minimum_payment_amount,
-        trunc(son_odeme_tarihi)                 as payment_due_date,
-        trunc(son_kullanma_tarihi)              as expiry_date,
+        coalesce(son_ekstre_tutari, 0)               as last_statement_amount,
+        coalesce(asgari_odeme_tutari, 0)             as minimum_payment_amount,
+        cast(son_odeme_tarihi as date)                 as payment_due_date,
+        cast(son_kullanma_tarihi as date)              as expiry_date,
 
         -- ── Status ───────────────────────────────────────
         case upper(trim(status_kodu))

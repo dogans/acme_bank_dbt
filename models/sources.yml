@@ -14,7 +14,6 @@ sources:
       and branch data. Source schema is read-only via a
       dedicated CDC replica user.
     schema: CBS_RAW
-    database: "{{ env_var('DBT_ORACLE_SERVICE', 'ORCLPDB1') }}"
     loader: oracle_goldengate
     loaded_at_field: rec_update_dt
     freshness:
@@ -35,7 +34,8 @@ sources:
             tests:
               - not_null
               - accepted_values:
-                  values: ["BIREYSEL", "KURUMSAL", "KOBI", "OZEL", "HAZINE"]
+                  arguments:
+                    values: ["BIREYSEL", "KURUMSAL", "KOBI", "OZEL", "HAZINE"]
           - name: tc_kimlik_no
             description: "Turkish National ID (11 digits) — PII, masked downstream"
           - name: vergi_no
@@ -53,14 +53,16 @@ sources:
             description: "Customer status: AKTIF, PASIF, KAPALI"
             tests:
               - accepted_values:
-                  values: ["AKTIF", "PASIF", "KAPALI", "ASKIDA"]
+                  arguments:
+                    values: ["AKTIF", "PASIF", "KAPALI", "ASKIDA"]
           - name: sube_id
             description: "Home branch ID"
             tests:
               - not_null
               - relationships:
-                  to: source('core_banking', 'subeler')
-                  field: sube_id
+                  arguments:
+                    to: source('core_banking', 'subeler')
+                    field: sube_id
           - name: rec_create_dt
             description: "Record creation timestamp"
           - name: rec_update_dt
@@ -75,8 +77,9 @@ sources:
             tests:
               - not_null
               - relationships:
-                  to: source('core_banking', 'musteriler')
-                  field: musteri_id
+                  arguments:
+                    to: source('core_banking', 'musteriler')
+                    field: musteri_id
           - name: hesap_no
             description: "Account number (IBAN-based)"
             tests: [unique, not_null]
@@ -84,7 +87,8 @@ sources:
             description: "Account type: VADESIZ, VADELI, TASARRUF, DOVIZ, ALTIN"
             tests:
               - accepted_values:
-                  values: ["VADESIZ", "VADELI", "TASARRUF", "DOVIZ", "ALTIN", "YATIRIM"]
+                  arguments:
+                    values: ["VADESIZ", "VADELI", "TASARRUF", "DOVIZ", "ALTIN", "YATIRIM"]
           - name: para_birimi
             tests: [not_null]
           - name: bakiye
@@ -97,13 +101,15 @@ sources:
           - name: status_kodu
             tests:
               - accepted_values:
-                  values: ["AKTIF", "PASIF", "BLOKELI", "KAPALI"]
+                  arguments:
+                    values: ["AKTIF", "PASIF", "BLOKELI", "KAPALI"]
           - name: sube_id
             tests:
               - not_null
               - relationships:
-                  to: source('core_banking', 'subeler')
-                  field: sube_id
+                  arguments:
+                    to: source('core_banking', 'subeler')
+                    field: sube_id
           - name: rec_update_dt
 
       - name: islemler
@@ -118,8 +124,9 @@ sources:
             tests:
               - not_null
               - relationships:
-                  to: source('core_banking', 'hesaplar')
-                  field: hesap_id
+                  arguments:
+                    to: source('core_banking', 'hesaplar')
+                    field: hesap_id
           - name: islem_turu
             description: "EFT, HAVALE, FAST, ATM, POS, INTERNET, MOBIL, SWIFT, FAIZ, KOMISYON"
           - name: islem_tarihi
@@ -149,13 +156,15 @@ sources:
             tests:
               - not_null
               - relationships:
-                  to: source('core_banking', 'musteriler')
-                  field: musteri_id
+                  arguments:
+                    to: source('core_banking', 'musteriler')
+                    field: musteri_id
           - name: kredi_turu
             description: "IHTIYAC, KONUT, TASIT, ISLETME, SPOT, ROTATIF, AKREDITIF, TEMINAT_MEKTUBU"
             tests:
               - accepted_values:
-                  values: ["IHTIYAC", "KONUT", "TASIT", "ISLETME",
+                  arguments:
+                    values: ["IHTIYAC", "KONUT", "TASIT", "ISLETME",
                            "SPOT", "ROTATIF", "AKREDITIF", "TEMINAT_MEKTUBU",
                            "IHRACAT", "TARIM"]
           - name: ana_para
@@ -169,7 +178,8 @@ sources:
             description: "SABIT (fixed) or DEGISKEN (variable)"
             tests:
               - accepted_values:
-                  values: ["SABIT", "DEGISKEN"]
+                  arguments:
+                    values: ["SABIT", "DEGISKEN"]
           - name: vade_tarihi
             description: "Maturity date"
             tests: [not_null]
@@ -184,7 +194,8 @@ sources:
             description: "BDDK classification: 1, 2, 3, 4, 5"
             tests:
               - accepted_values:
-                  values: ["1", "2", "3", "4", "5"]
+                  arguments:
+                    values: ["1", "2", "3", "4", "5"]
           - name: karsilik_orani
             description: "Provision rate applied"
           - name: teminat_degeri
@@ -195,12 +206,14 @@ sources:
             tests:
               - not_null
               - relationships:
-                  to: source('core_banking', 'subeler')
-                  field: sube_id
+                  arguments:
+                    to: source('core_banking', 'subeler')
+                    field: sube_id
           - name: status_kodu
             tests:
               - accepted_values:
-                  values: ["AKTIF", "KAPALI", "TAKIP", "YENIDEN_YAPILANDIRMA"]
+                  arguments:
+                    values: ["AKTIF", "KAPALI", "TAKIP", "YENIDEN_YAPILANDIRMA"]
           - name: rec_update_dt
 
       - name: kredi_odemeleri
@@ -212,8 +225,9 @@ sources:
             tests:
               - not_null
               - relationships:
-                  to: source('core_banking', 'krediler')
-                  field: kredi_id
+                  arguments:
+                    to: source('core_banking', 'krediler')
+                    field: kredi_id
           - name: vade_no
             description: "Installment number"
           - name: planlanan_odeme_tarihi
@@ -229,7 +243,8 @@ sources:
             description: "BEKLIYOR, ODENDI, KISMI_ODEME, GECIKTI, IPTAL"
             tests:
               - accepted_values:
-                  values: ["BEKLIYOR", "ODENDI", "KISMI_ODEME", "GECIKTI", "IPTAL"]
+                  arguments:
+                    values: ["BEKLIYOR", "ODENDI", "KISMI_ODEME", "GECIKTI", "IPTAL"]
           - name: rec_update_dt
 
       - name: subeler
@@ -252,7 +267,8 @@ sources:
           - name: status_kodu
             tests:
               - accepted_values:
-                  values: ["AKTIF", "KAPALI", "GECICI_KAPALI"]
+                  arguments:
+                    values: ["AKTIF", "KAPALI", "GECICI_KAPALI"]
           - name: rec_update_dt
 
   # ────────────────────────────────────────────────────────────────
@@ -264,7 +280,6 @@ sources:
       Raw tables from the Card Management System (CMS).
       Covers credit cards, debit cards, and POS transactions.
     schema: CMS_RAW
-    database: "{{ env_var('DBT_ORACLE_SERVICE', 'ORCLPDB1') }}"
     loaded_at_field: rec_update_dt
     freshness:
       warn_after: { count: 2, period: hour }
@@ -285,7 +300,8 @@ sources:
             description: "KLASIK, GOLD, PLATINUM, BUSINESS"
             tests:
               - accepted_values:
-                  values: ["KLASIK", "GOLD", "PLATINUM", "BUSINESS", "UNIVERSITE"]
+                  arguments:
+                    values: ["KLASIK", "GOLD", "PLATINUM", "BUSINESS", "UNIVERSITE"]
           - name: kredi_limiti
             tests: [not_null]
           - name: mevcut_limit
@@ -296,7 +312,8 @@ sources:
           - name: status_kodu
             tests:
               - accepted_values:
-                  values: ["AKTIF", "BLOKELI", "IPTAL", "KAYIP", "CALINTI"]
+                  arguments:
+                    values: ["AKTIF", "BLOKELI", "IPTAL", "KAYIP", "CALINTI"]
           - name: rec_update_dt
 
       - name: kart_islemleri
@@ -325,7 +342,8 @@ sources:
           - name: islem_durumu
             tests:
               - accepted_values:
-                  values: ["BASARILI", "IPTAL", "IADE", "BEKLEMEDE"]
+                  arguments:
+                    values: ["BASARILI", "IPTAL", "IADE", "BEKLEMEDE"]
           - name: rec_update_dt
 
   # ────────────────────────────────────────────────────────────────
@@ -337,8 +355,7 @@ sources:
       Credit risk system — credit bureau scores (KKB/Findeks),
       internal risk ratings, and PD/LGD/EAD parameters.
     schema: RISK_RAW
-    database: "{{ env_var('DBT_ORACLE_SERVICE', 'ORCLPDB1') }}"
-    loaded_at_field: hesaplama_tarihi
+    loaded_at_field: rec_update_dt
     freshness:
       warn_after: { count: 25, period: hour }
       error_after: { count: 73, period: hour }
@@ -366,3 +383,5 @@ sources:
             description: "Exposure at Default (TRY)"
           - name: risk_sinifi
             description: "AAA, AA, A, BBB, BB, B, CCC, D"
+          - name: rec_update_dt
+            description: "Record last update timestamp"

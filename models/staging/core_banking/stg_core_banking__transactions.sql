@@ -11,7 +11,7 @@
   config(
     materialized        = 'incremental',
     unique_key          = 'transaction_id',
-    incremental_strategy = 'merge',
+    incremental_strategy = var('incremental_strategy'),
     on_schema_change    = 'sync_all_columns',
     tags                = ['incremental', 'high_volume']
   )
@@ -43,8 +43,8 @@ cleaned as (
         upper(trim(islem_turu))                 as transaction_type,
 
         -- ── Dates ────────────────────────────────────────
-        trunc(islem_tarihi)                     as transaction_date,
-        trunc(valor_tarihi)                     as value_date,
+        cast(islem_tarihi as date)                     as transaction_date,
+        cast(valor_tarihi as date)                     as value_date,
 
         -- ── Amounts ──────────────────────────────────────
         tutar                                   as amount,

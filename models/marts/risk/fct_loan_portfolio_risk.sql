@@ -54,7 +54,7 @@ portfolio as (
         ), 2)                                   as npl_provision_try,
 
         -- ── Collateral ───────────────────────────────────
-        round(sum(nvl(collateral_value, 0)), 2) as total_collateral_try,
+        round(sum(coalesce(collateral_value, 0)), 2) as total_collateral_try,
 
         -- ── Overdue ──────────────────────────────────────
         round(sum(total_overdue_amount), 2)     as total_overdue_try,
@@ -72,7 +72,7 @@ portfolio as (
         count(case when days_past_due > 90                 then 1 end)
                                                 as dpd_90_plus_count,
 
-        trunc(sysdate)                          as snapshot_date
+        {{ today() }}                          as snapshot_date
 
     from loans
     group by
@@ -91,7 +91,7 @@ with_ratios as (
 
         -- NPL Ratio
         case
-            when nvl(total_outstanding_try, 0) > 0
+            when coalesce(total_outstanding_try, 0) > 0
             then round(
                 npl_outstanding_try / total_outstanding_try * 100,
                 4
@@ -101,7 +101,7 @@ with_ratios as (
 
         -- Coverage Ratio (provisions / NPL exposure)
         case
-            when nvl(npl_outstanding_try, 0) > 0
+            when coalesce(npl_outstanding_try, 0) > 0
             then round(
                 npl_provision_try / npl_outstanding_try * 100,
                 4
@@ -111,8 +111,8 @@ with_ratios as (
 
         -- Net NPL after provisions
         greatest(0,
-            nvl(npl_outstanding_try, 0)
-            - nvl(npl_provision_try, 0)
+            coalesce(npl_outstanding_try, 0)
+            - coalesce(npl_provision_try, 0)
         )                                       as net_npl_try
 
     from portfolio p

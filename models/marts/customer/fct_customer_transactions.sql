@@ -12,7 +12,7 @@
   config(
     materialized         = 'incremental',
     unique_key           = ['customer_id', 'account_id', 'transaction_date'],
-    incremental_strategy = 'merge',
+    incremental_strategy = var('incremental_strategy'),
     on_schema_change     = 'sync_all_columns'
   )
 }}
@@ -23,8 +23,9 @@ daily_txn as (
     select * from {{ ref('int_transaction_daily_summary') }}
 
     {% if is_incremental() %}
+    -- 3-day lookback so late-posted transactions still get merged
     where transaction_date > (
-        select max(transaction_date) - 3 from {{ this }}
+        select {{ add_days('max(transaction_date)', -3) }} from {{ this }}
     )
     {% endif %}
 ),

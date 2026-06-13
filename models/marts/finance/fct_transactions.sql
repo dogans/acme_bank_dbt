@@ -11,7 +11,7 @@
   config(
     materialized         = 'incremental',
     unique_key           = 'transaction_id',
-    incremental_strategy = 'merge',
+    incremental_strategy = var('incremental_strategy'),
     on_schema_change     = 'sync_all_columns',
     tags                 = ['incremental', 'finance', 'high_volume']
   )
@@ -23,8 +23,9 @@ txns as (
     select * from {{ ref('stg_core_banking__transactions') }}
 
     {% if is_incremental() %}
+    -- 1-hour lookback to catch late-arriving rows with equal/earlier timestamps
     where updated_at > (
-        select max(updated_at) - interval '1' hour from {{ this }}
+        select {{ dbt.dateadd('hour', -1, 'max(updated_at)') }} from {{ this }}
     )
     {% endif %}
 ),
@@ -63,12 +64,12 @@ final as (
         t.is_credit,
 
         -- Absolute TRY amount for easy aggregation
-        abs(nvl(t.amount_try, t.amount))        as abs_amount_try,
+        abs(coalesce(t.amount_try, t.amount))        as abs_amount_try,
 
         -- Month and quarter for partitioned aggregation
-        trunc(t.transaction_date, 'MM')         as transaction_month,
-        trunc(t.transaction_date, 'Q')          as transaction_quarter,
-        to_char(t.transaction_date, 'YYYY')     as transaction_year,
+        {{ month_start("t.transaction_date") }}         as transaction_month,
+        {{ quarter_start("t.transaction_date") }}          as transaction_quarter,
+        {{ year_of("t.transaction_date") }}     as transaction_year,
 
         t.updated_at
 

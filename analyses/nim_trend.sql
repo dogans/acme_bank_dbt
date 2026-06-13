@@ -5,7 +5,7 @@
   Used by the CFO / ALCO committee for performance monitoring.
 
   Run: dbt compile --select analyses/nim_trend
-       Then execute compiled SQL in your Oracle SQL client or BI tool.
+       Then execute compiled SQL in your SQL client or BI tool.
 */
 
 with

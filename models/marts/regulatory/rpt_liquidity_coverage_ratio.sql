@@ -30,7 +30,7 @@ with
 -- We use TRY demand deposit balances as a proxy for Level 1 HQLA.
 hqla_level1 as (
     select
-        trunc(sysdate)                          as report_date,
+        {{ today() }}                          as report_date,
         round(sum(
             case
                 when a.account_type = 'DEMAND_DEPOSIT'
@@ -47,7 +47,7 @@ hqla_level1 as (
                 when a.account_type = 'DEMAND_DEPOSIT'
                      and a.currency != 'TRY'
                      and a.is_active = 1
-                then a.balance * nvl(f.try_rate, 0) * 0.85
+                then a.balance * coalesce(f.try_rate, 0) * 0.85
                 else 0
             end
         ), 2)                                   as hqla_level2a_try
@@ -60,7 +60,7 @@ hqla_level1 as (
 -- Retail deposit run-off
 retail_outflows as (
     select
-        trunc(sysdate)                          as report_date,
+        {{ today() }}                          as report_date,
 
         -- Stable retail deposits (recognised customers, insured): 5% run-off
         round(sum(
@@ -68,7 +68,7 @@ retail_outflows as (
                 when c.customer_type = 'RETAIL'
                      and a.account_type in ('DEMAND_DEPOSIT','SAVINGS')
                      and a.is_active = 1
-                then a.balance * nvl(f.try_rate, 1) * 0.05
+                then a.balance * coalesce(f.try_rate, 1) * 0.05
                 else 0
             end
         ), 2)                                   as stable_retail_runoff_try,
@@ -79,7 +79,7 @@ retail_outflows as (
                 when c.customer_type = 'RETAIL'
                      and a.account_type = 'TIME_DEPOSIT'
                      and a.is_active = 1
-                then a.balance * nvl(f.try_rate, 1) * 0.10
+                then a.balance * coalesce(f.try_rate, 1) * 0.10
                 else 0
             end
         ), 2)                                   as less_stable_retail_runoff_try,
@@ -90,7 +90,7 @@ retail_outflows as (
                 when c.customer_type in ('CORPORATE','SME')
                      and a.account_type in ('DEMAND_DEPOSIT','TIME_DEPOSIT')
                      and a.is_active = 1
-                then a.balance * nvl(f.try_rate, 1) * 0.25
+                then a.balance * coalesce(f.try_rate, 1) * 0.25
                 else 0
             end
         ), 2)                                   as wholesale_runoff_try
@@ -103,13 +103,13 @@ retail_outflows as (
 -- ── Loan repayment inflows (30-day) ───────────────────────────────────────
 loan_inflows as (
     select
-        trunc(sysdate)                          as report_date,
-        round(sum(nvl(p.scheduled_amount, 0)), 2) as expected_loan_inflows_try
+        {{ today() }}                          as report_date,
+        round(sum(coalesce(p.scheduled_amount, 0)), 2) as expected_loan_inflows_try
     from {{ ref('stg_core_banking__loan_payments') }} p
     where p.payment_status = 'PENDING'
       and p.scheduled_payment_date
-            between trunc(sysdate)
-                and trunc(sysdate) + 30
+            between {{ today() }}
+                and {{ add_days(today(), 30) }}
 ),
 
 -- ── Assemble LCR ──────────────────────────────────────────────────────────
@@ -132,7 +132,7 @@ final as (
 
         -- Inflows (capped at 75% of gross outflows per Basel III)
         least(
-            nvl(i.expected_loan_inflows_try, 0),
+            coalesce(i.expected_loan_inflows_try, 0),
             (r.stable_retail_runoff_try
              + r.less_stable_retail_runoff_try
              + r.wholesale_runoff_try) * 0.75
@@ -144,7 +144,7 @@ final as (
             + r.less_stable_retail_runoff_try
             + r.wholesale_runoff_try
             - least(
-                nvl(i.expected_loan_inflows_try, 0),
+                coalesce(i.expected_loan_inflows_try, 0),
                 (r.stable_retail_runoff_try
                  + r.less_stable_retail_runoff_try
                  + r.wholesale_runoff_try) * 0.75
@@ -158,7 +158,7 @@ final as (
                 + r.less_stable_retail_runoff_try
                 + r.wholesale_runoff_try
                 - least(
-                    nvl(i.expected_loan_inflows_try, 0),
+                    coalesce(i.expected_loan_inflows_try, 0),
                     (r.stable_retail_runoff_try
                      + r.less_stable_retail_runoff_try
                      + r.wholesale_runoff_try) * 0.75
@@ -171,7 +171,7 @@ final as (
                     + r.less_stable_retail_runoff_try
                     + r.wholesale_runoff_try
                     - least(
-                        nvl(i.expected_loan_inflows_try, 0),
+                        coalesce(i.expected_loan_inflows_try, 0),
                         (r.stable_retail_runoff_try
                          + r.less_stable_retail_runoff_try
                          + r.wholesale_runoff_try) * 0.75
@@ -189,7 +189,7 @@ final as (
                 + r.less_stable_retail_runoff_try
                 + r.wholesale_runoff_try
                 - least(
-                    nvl(i.expected_loan_inflows_try, 0),
+                    coalesce(i.expected_loan_inflows_try, 0),
                     (r.stable_retail_runoff_try
                      + r.less_stable_retail_runoff_try
                      + r.wholesale_runoff_try) * 0.75

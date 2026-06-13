@@ -9,9 +9,9 @@
 # ──────────────────────────────────────────────────────────────────────────
 
 project:
-  name: "Turkish Bank dbt"
+  name: "Acme Bank dbt"
   description: >
-    Column-level lineage for the Turkish banking dbt project.
+    Column-level lineage for the Acme Bank dbt project.
     Covers Core Banking, Card System, and Risk System sources
     through to BDDK regulatory reports.
 

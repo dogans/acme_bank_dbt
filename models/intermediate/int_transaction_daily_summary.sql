@@ -11,8 +11,6 @@ with
 
 txns as (
     select * from {{ ref('stg_core_banking__transactions') }}
-    where status is null    -- no explicit status column; filter out non-settled
-       or 1 = 1             -- include all
 ),
 
 fx_rates as (

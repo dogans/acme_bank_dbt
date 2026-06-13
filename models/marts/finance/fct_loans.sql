@@ -29,7 +29,7 @@ fx_rates as (
 ),
 
 loan_classification as (
-    select bddk_group, bddk_group_desc, provision_rate_min
+    select bddk_group, bddk_group_desc, provision_rate
     from {{ ref('loan_classification_thresholds') }}
 ),
 
@@ -96,17 +96,10 @@ final as (
         b.region_code,
         b.region_name,
 
-        -- ── Reporting buckets ────────────────────────────
-        case
-            when lp.days_past_due = 0           then '0 DPD'
-            when lp.days_past_due between 1 and 30   then '1-30 DPD'
-            when lp.days_past_due between 31 and 60  then '31-60 DPD'
-            when lp.days_past_due between 61 and 90  then '61-90 DPD'
-            when lp.days_past_due > 90          then '90+ DPD'
-            else 'UNKNOWN'
-        end                                     as dpd_bucket,
+        -- ── Reporting buckets (single source of truth: dpd_bucket macro) ──
+        {{ dpd_bucket('lp.days_past_due') }}    as dpd_bucket,
 
-        trunc(sysdate)                          as snapshot_date
+        {{ today() }}                          as snapshot_date
 
     from loan_perf lp
     left join customers           c  on lp.customer_id = c.customer_id

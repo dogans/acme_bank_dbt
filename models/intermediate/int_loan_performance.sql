@@ -28,12 +28,12 @@ payment_stats as (
         count(case when payment_status in ('OVERDUE', 'PARTIAL')
                    then 1 end)                  as overdue_installment_count,
         sum(scheduled_amount)                   as total_scheduled_amount,
-        sum(nvl(paid_amount, 0))                as total_paid_amount,
+        sum(coalesce(paid_amount, 0))                as total_paid_amount,
         sum(case when payment_status in ('OVERDUE', 'PARTIAL')
-                 then nvl(unpaid_amount, 0)
+                 then coalesce(unpaid_amount, 0)
                  else 0 end)                    as total_overdue_amount,
         sum(late_interest)                      as total_late_interest,
-        max(nvl(days_late, 0))                  as max_days_late
+        max(coalesce(days_late, 0))                  as max_days_late
     from payments
     group by loan_id
 ),
@@ -58,21 +58,25 @@ combined as (
         l.branch_id,
         l.status,
         l.is_npl,
+        l.last_payment_date,
+        l.ltv_ratio,
+        l.is_matured,
+        l.days_to_maturity,
 
         -- Payment stats (with safe nulls if no payments yet)
-        nvl(ps.total_installment_count, 0)      as total_installment_count,
-        nvl(ps.paid_installment_count, 0)       as paid_installment_count,
-        nvl(ps.pending_installment_count, 0)    as pending_installment_count,
-        nvl(ps.overdue_installment_count, 0)    as overdue_installment_count,
-        nvl(ps.total_scheduled_amount, 0)       as total_scheduled_amount,
-        nvl(ps.total_paid_amount, 0)            as total_paid_amount,
-        nvl(ps.total_overdue_amount, 0)         as total_overdue_amount,
-        nvl(ps.total_late_interest, 0)          as total_late_interest,
-        nvl(ps.max_days_late, 0)                as max_days_late,
+        coalesce(ps.total_installment_count, 0)      as total_installment_count,
+        coalesce(ps.paid_installment_count, 0)       as paid_installment_count,
+        coalesce(ps.pending_installment_count, 0)    as pending_installment_count,
+        coalesce(ps.overdue_installment_count, 0)    as overdue_installment_count,
+        coalesce(ps.total_scheduled_amount, 0)       as total_scheduled_amount,
+        coalesce(ps.total_paid_amount, 0)            as total_paid_amount,
+        coalesce(ps.total_overdue_amount, 0)         as total_overdue_amount,
+        coalesce(ps.total_late_interest, 0)          as total_late_interest,
+        coalesce(ps.max_days_late, 0)                as max_days_late,
 
         -- Repayment rate (0–1; NULL if nothing scheduled)
         case
-            when nvl(ps.total_scheduled_amount, 0) > 0
+            when coalesce(ps.total_scheduled_amount, 0) > 0
             then round(
                 ps.total_paid_amount / ps.total_scheduled_amount,
                 4
@@ -82,8 +86,8 @@ combined as (
 
         -- Coverage: collateral vs. outstanding principal
         case
-            when nvl(l.outstanding_principal, 0) > 0
-                 and nvl(l.collateral_value, 0) > 0
+            when coalesce(l.outstanding_principal, 0) > 0
+                 and coalesce(l.collateral_value, 0) > 0
             then round(
                 l.collateral_value / l.outstanding_principal * 100,
                 2

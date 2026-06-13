@@ -23,9 +23,12 @@ loans as (
     where bddk_group >= 3
 ),
 
-risk_weights as (
-    select risk_category, risk_weight_pct
+-- BDDK / Basel III risk weight for non-performing loans (single source of
+-- truth: the risk_weights seed, NPL category — currently 150%).
+npl_risk_weight as (
+    select risk_weight_pct
     from {{ ref('risk_weights') }}
+    where risk_category = 'NPL'
 ),
 
 final as (
@@ -54,8 +57,8 @@ final as (
         -- Net exposure after collateral (floor at 0)
         greatest(
             0,
-            nvl(l.outstanding_principal_try, 0)
-            - nvl(l.collateral_value, 0)
+            coalesce(l.outstanding_principal_try, 0)
+            - coalesce(l.collateral_value, 0)
         )                                           as net_exposure_try,
 
         -- ── Provisions ───────────────────────────────────
@@ -72,16 +75,17 @@ final as (
         l.region_code,
         l.region_name,
 
-        -- ── Risk-weighted assets (simplified) ────────────
-        -- Standard BDDK risk weight for retail/corporate NPL is 150%
+        -- ── Risk-weighted assets ─────────────────────────
+        -- NPL risk weight comes from the risk_weights seed, not a literal.
         round(
-            nvl(l.outstanding_principal_try, 0) * 1.50,
+            coalesce(l.outstanding_principal_try, 0) * w.risk_weight_pct / 100,
             2
         )                                           as risk_weighted_exposure_try,
 
-        trunc(sysdate)                              as classification_date
+        {{ today() }}                              as classification_date
 
     from loans l
+    cross join npl_risk_weight w
 )
 
 select * from final

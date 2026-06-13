@@ -1,0 +1,23 @@
+[project]
+name = "acme-bank-datagen"
+version = "1.0.0"
+description = "Synthetic ODS data generator for the Acme Bank dbt project (multi-database)."
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+# Run from the repo root so `import db.generator...` resolves.
+pythonpath = ["."]
+testpaths = ["db/tests"]
+markers = [
+    "performance: slow, large-volume generation checks (excluded by default gate)",
+]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+extend-exclude = ["myenv", "target", "dbt_packages", "dist"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]

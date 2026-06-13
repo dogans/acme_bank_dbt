@@ -92,26 +92,26 @@ final as (
         b.province_code,
 
         -- ── Deposits ─────────────────────────────────────
-        nvl(a.total_account_count, 0)               as total_account_count,
-        nvl(a.active_account_count, 0)              as active_account_count,
-        nvl(a.total_balance_try, 0)                 as total_balance_try,
-        nvl(a.demand_deposit_balance_try, 0)        as demand_deposit_balance_try,
-        nvl(a.time_deposit_balance_try, 0)          as time_deposit_balance_try,
-        nvl(a.has_demand_deposit, 0)                as has_demand_deposit,
-        nvl(a.has_time_deposit, 0)                  as has_time_deposit,
-        nvl(a.has_fx_account, 0)                    as has_fx_account,
+        coalesce(a.total_account_count, 0)               as total_account_count,
+        coalesce(a.active_account_count, 0)              as active_account_count,
+        coalesce(a.total_balance_try, 0)                 as total_balance_try,
+        coalesce(a.demand_deposit_balance_try, 0)        as demand_deposit_balance_try,
+        coalesce(a.time_deposit_balance_try, 0)          as time_deposit_balance_try,
+        coalesce(a.has_demand_deposit, 0)                as has_demand_deposit,
+        coalesce(a.has_time_deposit, 0)                  as has_time_deposit,
+        coalesce(a.has_fx_account, 0)                    as has_fx_account,
 
         -- ── Loans ────────────────────────────────────────
-        nvl(l.total_loan_count, 0)                  as total_loan_count,
-        nvl(l.active_loan_count, 0)                 as active_loan_count,
-        nvl(l.total_loan_exposure_try, 0)           as total_loan_exposure_try,
-        nvl(l.total_provisions_try, 0)              as total_provisions_try,
-        nvl(l.is_npl_customer, 0)                   as is_npl_customer,
-        nvl(l.worst_bddk_group, 1)                  as worst_bddk_group,
+        coalesce(l.total_loan_count, 0)                  as total_loan_count,
+        coalesce(l.active_loan_count, 0)                 as active_loan_count,
+        coalesce(l.total_loan_exposure_try, 0)           as total_loan_exposure_try,
+        coalesce(l.total_provisions_try, 0)              as total_provisions_try,
+        coalesce(l.is_npl_customer, 0)                   as is_npl_customer,
+        coalesce(l.worst_bddk_group, 1)                  as worst_bddk_group,
 
         -- ── Cards ────────────────────────────────────────
-        nvl(cd.active_card_count, 0)                as active_card_count,
-        nvl(cd.total_credit_card_limit, 0)          as total_credit_card_limit,
+        coalesce(cd.active_card_count, 0)                as active_card_count,
+        coalesce(cd.total_credit_card_limit, 0)          as total_credit_card_limit,
 
         -- ── Risk ─────────────────────────────────────────
         r.kkb_score,
@@ -122,19 +122,19 @@ final as (
 
         -- ── Customer value segment ───────────────────────
         case
-            when nvl(a.total_balance_try, 0) >= 1000000
-                 or nvl(l.total_loan_exposure_try, 0) >= 5000000
+            when coalesce(a.total_balance_try, 0) >= 1000000
+                 or coalesce(l.total_loan_exposure_try, 0) >= 5000000
             then 'PREMIUM'
-            when nvl(a.total_balance_try, 0) >= 100000
-                 or nvl(l.total_loan_exposure_try, 0) >= 500000
+            when coalesce(a.total_balance_try, 0) >= 100000
+                 or coalesce(l.total_loan_exposure_try, 0) >= 500000
             then 'AFFLUENT'
-            when nvl(a.total_balance_try, 0) >= 10000
+            when coalesce(a.total_balance_try, 0) >= 10000
             then 'MASS_AFFLUENT'
             else 'MASS'
         end                                         as value_segment,
 
         -- ── Digital adoption ─────────────────────────────
-        nvl(a.has_investment_account, 0)            as has_investment_account,
+        coalesce(a.has_investment_account, 0)            as has_investment_account,
 
         c.updated_at
 

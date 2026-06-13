@@ -29,22 +29,12 @@ last_txn as (
     select
         a.customer_id,
         max(t.transaction_date)             as last_transaction_date,
-        trunc(sysdate) - max(t.transaction_date)
+        {{ days_between('max(t.transaction_date)', today()) }}
                                             as days_since_last_txn
     from {{ ref('stg_core_banking__transactions') }} t
     join {{ ref('stg_core_banking__accounts') }} a
         on t.account_id = a.account_id
     group by a.customer_id
-),
-
--- Balance trend: compare current vs 60 days ago using snapshots
--- (Simplified: compare dim_customers balance to 60-day-ago snapshot)
-balance_trend as (
-    select
-        customer_id,
-        total_balance_try                   as current_balance_try
-    from {{ ref('dim_customers') }}
-    where is_active = 1
 ),
 
 -- Closed accounts in last 90 days
@@ -54,7 +44,7 @@ recent_closures as (
         count(*)                            as closed_account_count_90d
     from {{ ref('stg_core_banking__accounts') }}
     where status = 'CLOSED'
-      and close_date >= trunc(sysdate) - 90
+      and close_date >= {{ add_days(today(), -90) }}
     group by customer_id
 ),
 
@@ -71,36 +61,36 @@ signals as (
         c.composite_risk_score,
 
         -- ── Raw signals ───────────────────────────────────
-        nvl(lt.days_since_last_txn, 999)    as days_since_last_txn,
+        coalesce(lt.days_since_last_txn, 999)    as days_since_last_txn,
         lt.last_transaction_date,
-        nvl(rc.closed_account_count_90d, 0) as closed_account_count_90d,
+        coalesce(rc.closed_account_count_90d, 0) as closed_account_count_90d,
 
         -- ── Churn score components ────────────────────────
         -- No transactions in 90+ days
-        case when nvl(lt.days_since_last_txn, 999) >= 90  then 30 else 0 end
+        case when coalesce(lt.days_since_last_txn, 999) >= 90  then 30 else 0 end
             as score_inactivity,
 
         -- No active loan
-        case when nvl(c.active_loan_count, 0) = 0          then 10 else 0 end
+        case when coalesce(c.active_loan_count, 0) = 0          then 10 else 0 end
             as score_no_loan,
 
         -- No active card
-        case when nvl(c.active_card_count, 0) = 0          then 10 else 0 end
+        case when coalesce(c.active_card_count, 0) = 0          then 10 else 0 end
             as score_no_card,
 
         -- Recent account closure
-        case when nvl(rc.closed_account_count_90d, 0) > 0  then 20 else 0 end
+        case when coalesce(rc.closed_account_count_90d, 0) > 0  then 20 else 0 end
             as score_closure,
 
         -- Low balance (< 1,000 TRY total)
-        case when nvl(c.total_balance_try, 0) < 1000        then 15 else 0 end
+        case when coalesce(c.total_balance_try, 0) < 1000        then 15 else 0 end
             as score_low_balance,
 
         -- Single product (only 1 active account, no loan, no card)
         case
-            when nvl(c.active_account_count, 0) <= 1
-                 and nvl(c.active_loan_count, 0) = 0
-                 and nvl(c.active_card_count, 0) = 0
+            when coalesce(c.active_account_count, 0) <= 1
+                 and coalesce(c.active_loan_count, 0) = 0
+                 and coalesce(c.active_card_count, 0) = 0
             then 15 else 0
         end                                 as score_single_product
 
@@ -136,7 +126,7 @@ scored as (
             else 'LOW'
         end                                 as churn_risk_band,
 
-        trunc(sysdate)                      as score_date
+        {{ today() }}                      as score_date
 
     from signals s
 )

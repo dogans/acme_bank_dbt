@@ -22,14 +22,22 @@ repos:
         args: ["--baseline", ".secrets.baseline"]
         exclude: "(.env.example|CLAUDE.md|README.md)"
 
-  # ── SQL linting via SQLFluff ──────────────────────────────────────────
+  # ── Python linting via Ruff ───────────────────────────────────────────
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.6.9
+    hooks:
+      - id: ruff
+        args: ["--fix"]
+        files: "^db/.*\\.py$"
+
+  # ── SQL linting via SQLFluff (DuckDB dialect — the reference target) ───
   - repo: https://github.com/sqlfluff/sqlfluff
     rev: 3.1.0
     hooks:
       - id: sqlfluff-lint
-        args: ["--dialect", "ansi", "--templater", "dbt"]
+        args: ["--dialect", "duckdb", "--templater", "dbt"]
         additional_dependencies:
-          - "dbt-oracle>=1.8.0"
+          - "dbt-duckdb>=1.8.0"
           - "sqlfluff-templater-dbt>=3.1.0"
         files: "^models/.*\\.sql$"
 

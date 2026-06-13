@@ -232,6 +232,13 @@ override to `merge`). See `CLAUDE.md > Databases` for the full do/don't table.
   `mask_tckn()` macro in staging; never exposed in marts.
 - `full_name` — available in `dim_*` only, access-controlled (Oracle VPD in prod).
 
+## Learning & docs
+
+- `docs/sifirdan_dbt_projesi.md` — how you'd build a dbt project **from scratch**,
+  what each folder does, common pitfalls, and whether to learn via this repo vs.
+  the official dbt tutorial (TR).
+- `docs/dbt_cheatsheet.md` — day-to-day dbt command cheatsheet (TR).
+
 ## Ad-hoc analyses
 
 `analyses/` holds exploratory SQL (NPL vintage, deposit concentration, NIM

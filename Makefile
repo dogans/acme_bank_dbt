@@ -11,9 +11,9 @@
 TARGET ?= duckdb
 CUSTOMERS ?= 2000
 
-.PHONY: install setup db-up db-down gen-data seed run build test freshness \
-        snapshot lint lint-sql py-test test-all lineage lineage-light docs \
-        ci clean help
+.PHONY: install setup db-up db-up-all db-down gen-data seed run build test \
+        freshness snapshot lint lint-sql py-test test-all lineage lineage-light \
+        docs ci clean help
 
 # ── Setup ──────────────────────────────────────────────────────────────────
 install:
@@ -24,7 +24,21 @@ setup: install gen-data seed
 	dbt debug --target $(TARGET)
 
 # ── Local databases (Docker) ────────────────────────────────────────────────
+# Brings up only the container for the current TARGET (default duckdb = none).
+#   make db-up TARGET=postgres
+#   make db-up TARGET=sqlserver
+#   make db-up TARGET=oracle
+#   make db-up-all            # postgres + sqlserver together
 db-up:
+	@case "$(TARGET)" in \
+	  postgres)  docker compose up -d postgres ;; \
+	  sqlserver) docker compose up -d sqlserver mssql-init ;; \
+	  oracle)    docker compose --profile oracle up -d oracle ;; \
+	  duckdb)    echo "DuckDB needs no container — it's a local file (default)." ;; \
+	  *) echo "Unknown TARGET='$(TARGET)' (use duckdb|postgres|sqlserver|oracle)"; exit 1 ;; \
+	esac
+
+db-up-all:
 	docker compose up -d postgres sqlserver mssql-init
 
 db-down:
@@ -98,7 +112,9 @@ help:
 	@echo ""
 	@echo "  install        Install Python deps + dbt packages"
 	@echo "  setup          install + generate data + seed + dbt debug"
-	@echo "  db-up/db-down  Start/stop Postgres + SQL Server via Docker"
+	@echo "  db-up          Start the container for TARGET (postgres|sqlserver|oracle)"
+	@echo "  db-up-all      Start Postgres + SQL Server together"
+	@echo "  db-down        Stop all DB containers"
 	@echo "  gen-data       Generate & load synthetic source data (CUSTOMERS=$(CUSTOMERS))"
 	@echo "  seed/run/test/snapshot/freshness/build   dbt commands"
 	@echo "  lint           SQLFluff + ruff"

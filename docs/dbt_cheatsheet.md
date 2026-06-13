@@ -20,10 +20,14 @@ dbt build                           # run + snapshot + test (DAG sırasıyla)
 
 ```bash
 dbt build                           # duckdb (varsayılan)
-dbt build --target postgres         # önce: make db-up
+make db-up TARGET=postgres          # ilgili konteyneri kaldır (sadece o DB)
+dbt build --target postgres         # make db-up TARGET=sqlserver / oracle
 dbt build --target sqlserver
 dbt build --target oracle
 ```
+
+> `make db-up` artık `TARGET`'a göre **tek** DB kaldırır. İkisi birden için
+> `make db-up-all`; durdurmak için `make db-down`.
 
 DuckDB için ortam değişkeni gerekmez. Diğer hedefler için değerler `.env`'den
 gelir (`.env.example`'a bak); varsayılanlar `docker-compose.yml` ile uyumludur.

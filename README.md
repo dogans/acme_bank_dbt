@@ -37,9 +37,11 @@ More debugging tips: `docs/dbt_cheatsheet.md`.
 ### Other databases
 
 ```bash
-make db-up                          # start Postgres + SQL Server (Docker)
+make db-up TARGET=postgres          # start just the Postgres container
+# make db-up TARGET=sqlserver       # or SQL Server 2022 (+ creates the DB)
+# make db-up-all                    # or both at once
 python -m db.generator.cli --target postgres
-dbt build --target postgres         # or --target sqlserver / oracle
+dbt build --target postgres         # or sqlserver / oracle
 ```
 
 ## Architecture

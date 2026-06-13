@@ -1,16 +1,31 @@
 # dbt Cheatsheet — Acme Bank
 
+Bu proje **DuckDB varsayılan** olacak şekilde çoklu-veritabanı çalışır
+(DuckDB / Postgres / SQL Server / Oracle). DuckDB hiçbir kurulum istemez.
+
 ---
 
-## Ortam değişkenleri (her terminalde çalıştır)
+## Hızlı başlangıç (DuckDB — sıfır kurulum)
 
 ```bash
-export DBT_ORACLE_USER=DBT_DEV
-export DBT_ORACLE_PASSWORD=dip123
-export DBT_ORACLE_HOST=localhost
-export DBT_ORACLE_SERVICE=XEPDB1
-export DBT_PROFILES_DIR=.
+pip install -r requirements.txt
+dbt deps
+python -m db.generator.cli          # sentetik kaynak veriyi üret + yükle
+dbt seed                            # referans CSV'leri yükle
+dbt build                           # run + snapshot + test (DAG sırasıyla)
 ```
+
+### Hedef (veritabanı) seçimi
+
+```bash
+dbt build                           # duckdb (varsayılan)
+dbt build --target postgres         # önce: make db-up
+dbt build --target sqlserver
+dbt build --target oracle
+```
+
+DuckDB için ortam değişkeni gerekmez. Diğer hedefler için değerler `.env`'den
+gelir (`.env.example`'a bak); varsayılanlar `docker-compose.yml` ile uyumludur.
 
 ---
 
@@ -19,6 +34,12 @@ export DBT_PROFILES_DIR=.
 ### Bağlantı testi
 ```bash
 dbt debug                          # bağlantı + proje config sağlıklı mı?
+```
+
+### Veri üretimi (bu projeye özel — kaynak ODS verisi)
+```bash
+python -m db.generator.cli                          # duckdb, 2000 müşteri
+python -m db.generator.cli --target postgres --customers 5000
 ```
 
 ### Seed (referans CSV'ler)
@@ -43,9 +64,16 @@ dbt run --full-refresh                              # incremental modelleri sıf
 dbt run --full-refresh --select fct_transactions    # tek incremental'ı sıfırla
 ```
 
+### Build (seed + run + snapshot + test — hepsi DAG sırasıyla)
+```bash
+dbt build                                           # tüm proje
+dbt build --select +dim_customers                   # model + upstream + testleri
+dbt build --exclude tag:regulatory                  # regülasyon hariç
+```
+
 ### Compile (SQL'i göster, çalıştırma)
 ```bash
-dbt compile --select dim_customers                  # derlenmiş SQL'i ekrana yaz
+dbt compile --select dim_customers                  # derlenmiş SQL'i üret
 cat target/compiled/acme_bank_dbt/models/marts/customer/dim_customers.sql
 ```
 
@@ -75,28 +103,27 @@ dbt snapshot --select snap_customers                # tek snapshot
 dbt source freshness                                # source tablolar güncel mi?
 ```
 
-### Docs
+### Docs / Lineage
 ```bash
 dbt docs generate                                   # catalog oluştur
 dbt docs serve                                      # tarayıcıda aç (localhost:8080)
+make lineage                                        # dbt-colibri -> dist/index.html
 ```
 
-### Lineage (dbt-colibri)
+### Lint & Python testleri
 ```bash
-make lineage                                        # dist/index.html oluştur
-```
-
-### Lint
-```bash
-make lint                                           # SQLFluff ile tüm SQL'i lint'le
-sqlfluff lint models/marts/finance/fct_loans.sql    # tek dosya
-sqlfluff fix models/marts/finance/fct_loans.sql     # otomatik düzelt
+make lint                                           # sqlfluff (SQL) + ruff (Python)
+make lint-sql                                       # sadece SQL
+sqlfluff lint models/ --dialect duckdb --templater dbt
+sqlfluff fix  models/marts/finance/fct_loans.sql --dialect duckdb --templater dbt
+pytest -m "not performance"                         # veri üreticisi testleri
 ```
 
 ### Temizlik
 ```bash
 dbt clean                                           # target/ ve dbt_packages/ sil
 dbt deps                                            # paketleri yeniden indir
+make clean                                          # target/dist/duckdb/cache hepsini sil
 ```
 
 ---
@@ -128,24 +155,24 @@ dbt run --select marts --exclude fct_transactions  # fct_transactions hariç tü
 ### 1. Terminal çıktısı
 ```
 Failure in model fct_loans
-  ORA-00904: "PROVISION_RATE_MIN": invalid identifier
+  Catalog Error: Table with name stg_core_banking__loans does not exist!
   compiled code at target/run/acme_bank_dbt/models/marts/finance/fct_loans.sql
 ```
 Hata mesajının altındaki `compiled code at ...` satırı sana tam dosya yolunu verir.
 
-### 2. Derlenmiş SQL — `target/run/`
+### 2. Derlenmiş SQL — `target/`
 ```bash
-# Oracle'a gönderilen tam SQL (CREATE TABLE/VIEW wrapper dahil)
+# Veritabanına gönderilen tam SQL (CREATE TABLE/VIEW wrapper dahil)
 cat target/run/acme_bank_dbt/models/marts/finance/fct_loans.sql
 
 # Sadece iş mantığı SQL'i (wrapper yok, debug için daha temiz)
 cat target/compiled/acme_bank_dbt/models/marts/finance/fct_loans.sql
 ```
-Derlenmiş SQL'i kopyalayıp SQL Developer veya başka bir Oracle client'ta çalıştırabilirsin.
+Derlenmiş SQL'i kopyalayıp ilgili veritabanı client'ında çalıştırabilirsin.
 
 ### 3. dbt log dosyası
 ```bash
-cat logs/dbt.log | tail -100          # son 100 satır
+tail -100 logs/dbt.log                # son 100 satır
 grep "ERROR\|WARN" logs/dbt.log       # sadece hata ve uyarılar
 grep "fct_loans" logs/dbt.log         # modele özel satırlar
 ```
@@ -155,29 +182,25 @@ grep "fct_loans" logs/dbt.log         # modele özel satırlar
 dbt run --select fct_loans --log-level debug 2>&1 | grep -E "SQL|ERROR|WARN"
 ```
 
-### 5. Oracle tarafında son çalışan sorgular
+### 5. Üretilen veriye doğrudan bakmak (DuckDB)
 ```python
 # python - komutunu çalıştır
-import oracledb
-conn = oracledb.connect(user='DBT_DEV', password='dip123',
-    dsn=oracledb.makedsn('localhost', 1521, service_name='XEPDB1'))
-cur = conn.cursor()
-cur.execute("""
-    SELECT sql_text, elapsed_time/1000 as ms
-    FROM v$sql
-    WHERE parsing_schema_name = 'DBT_DEV'
-    AND last_active_time > SYSDATE - 1/24
-    ORDER BY last_active_time DESC
-    FETCH FIRST 10 ROWS ONLY
-""")
-for row in cur.fetchall():
-    print(f"({row[1]:.0f}ms) {row[0][:300]}\n---")
+import duckdb
+con = duckdb.connect("db/acme_bank.duckdb")
+
+# Ham kaynak
+print(con.execute('select count(*) from "CBS_RAW".musteriler').fetchone())
+
+# Bir modelin çıktısı (duckdb varsayılan şema öneki: MAIN_<katman>)
+print(con.execute("select * from MAIN_MARTS.fct_loans limit 5").fetchdf())
 ```
+Postgres'te: `psql -h localhost -p 5433 -U acme -d acme_bank` ve şema öneki
+`PUBLIC_<katman>` (ör. `PUBLIC_MARTS.fct_loans`).
 
 ### 6. Test başarısızsa — başarısız satırları gör
 ```bash
 dbt test --select dim_customers --store-failures
-# Başarısız satırlar: DEV_ACME_BANK_MARTS.failures__unique_dim_customers__customer_id
+# Başarısız satırlar dbt_test__audit şemasında bir tabloya yazılır
 ```
 
 ---
@@ -186,32 +209,37 @@ dbt test --select dim_customers --store-failures
 
 | Hata | Sebep | Çözüm |
 |------|-------|-------|
-| `ORA-00942: table or view does not exist` | Upstream model çalışmamış / grant yok | `dbt run --select +sorunlu_model` ile upstream'leri de çalıştır |
-| `ORA-00904: "X": invalid identifier` | Kolonu olmayan bir şeye referans | `target/compiled/` SQL'ini aç, hangi kolonun eksik olduğunu bul |
-| `ORA-12899: value too large` | Seed'de kolon tipi çok kısa | `dbt_project.yml`'de `+column_types` ile genişlet, `dbt seed --full-refresh` çalıştır |
-| `ORA-01917: user or role does not exist` | Post-hook'ta referans verilen role/user yok | Oracle'da role/user oluştur |
-| `DPY-6001: Service not registered` | Oracle container uyku sonrası durmuş | Bkz. CLAUDE.md → Troubleshooting |
-| `Env var required but not provided` | Ortam değişkenleri set edilmemiş | Sayfanın üstündeki export'ları çalıştır |
-| `Unable to do partial parsing` | Config değişmiş | Normaldir, `dbt run` devam eder |
+| `Catalog Error: Table ... does not exist` (DuckDB) | Upstream model/seed çalışmamış | `dbt build --select +sorunlu_model` ile upstream'leri de çalıştır; seed'i unutma |
+| `Binder Error: column ... not found` | Olmayan bir kolona referans | `target/compiled/` SQL'ini aç, eksik kolonu bul |
+| `function round(double precision, integer) does not exist` (Postgres) | Tutar `double` olmuş | İlgili seed kolonunu `numeric`'e sabitle (`dbt_project.yml > seeds`) |
+| Yüzde hesabı yanlış (ör. %150 yerine %100) | Postgres'te tamsayı bölmesi (`150/100=1`) | Oran seed'ini `numeric` yap ya da `100.0`'a böl |
+| `another transaction has altered this table` (DuckDB) | Incremental yarım kalmış | `dbt build --full-refresh` |
+| `Env var required but not provided` | Hedefin ortam değişkenleri set edilmemiş | `.env`'i doldur ya da DuckDB hedefini kullan |
+| `Unable to do partial parsing` | Config değişmiş | Normaldir, `dbt` devam eder |
 | `No changes. Assuming full refresh` | Incremental model ilk kez çalışıyor | Normaldir |
+| Oracle: `schema/user does not exist` | Generator Oracle user'ı oluşturmaz | `CBS_RAW/CMS_RAW/RISK_RAW` user'larını önceden aç |
 
 ---
 
 ## Proje katmanları — hangi sırayla çalışır
 
 ```
-dbt seed          →  DEV_ACME_BANK_REF_DATA    (CSV referans tablolar)
+python -m db.generator.cli  →  CBS_RAW / CMS_RAW / RISK_RAW   (ham ODS tabloları)
     ↓
-dbt run staging   →  DEV_ACME_BANK_STAGING     (view — source'u clean/cast eder)
+dbt seed          →  *_REF_DATA        (CSV referans tablolar)
     ↓
-dbt run intermediate → DEV_ACME_BANK_INTERMEDIATE (view — iş mantığı)
+dbt run staging   →  *_STAGING         (view — kaynağı clean/cast eder)
     ↓
-dbt run marts     →  DEV_ACME_BANK_MARTS       (table — son kullanıcı tabloları)
+dbt run intermediate → *_INTERMEDIATE  (view — iş mantığı)
+    ↓
+dbt run marts     →  *_MARTS           (table — son kullanıcı tabloları)
 ```
 
-Hepsini sırayla çalıştırmak için:
+Şema öneki hedefe göre değişir: DuckDB'de `MAIN_`, Postgres'te `PUBLIC_`,
+prod'da öneksiz (bkz. `macros/generate_schema_name.sql`). Hepsini sırayla
+çalıştırmak için:
 ```bash
-dbt seed && dbt run
+dbt seed && dbt run        # ya da tek komutta: dbt build
 ```
 
 ---
@@ -239,34 +267,23 @@ dbt build --select dim_customers                   # run + test birlikte
 
 ## Log yönetimi
 
-dbt logları `logs/dbt.log` dosyasına append eder — built-in rotation yoktur, dosya
-sınırsız büyür.
+dbt logları `logs/dbt.log` dosyasına append eder — built-in rotation yoktur.
 
 ### Log seviyesi (CLI flag — `dbt_project.yml`'e girmez)
 ```bash
 dbt run --log-level info            # debug | info | warn | error
-dbt run --log-level-file warn       # dosyaya yazılan seviye
 dbt run --log-format text           # text | json
 ```
-`dbt_project.yml`'de sadece `log-path: "logs"` tanımlanabilir, diğerleri geçersiz.
 
 ### Manuel budama
 ```bash
-make trim-log                        # son 5000 satıra kırp
 tail -5000 logs/dbt.log > logs/dbt.log.tmp && mv logs/dbt.log.tmp logs/dbt.log
 ```
 
-### `make run` otomatik budama
-`make run` her çalışmadan önce `trim-log` hedefini tetikler — log 5000 satırı
-geçemez.
-
-### Log dosyasında arama
+### Arama
 ```bash
-tail -100 logs/dbt.log                        # son 100 satır
 grep "ERROR\|WARN" logs/dbt.log               # sadece hata ve uyarılar
-grep "fct_loans" logs/dbt.log                 # modele özel satırlar
 grep "Completed" logs/dbt.log                 # run özet satırları
 ```
 
-### Not
 `logs/` dizini `.gitignore`'dadır — log dosyaları repoya commit edilmez.

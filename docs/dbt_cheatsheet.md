@@ -8,6 +8,7 @@ Bu proje **DuckDB varsayılan** olacak şekilde çoklu-veritabanı çalışır
 ## Hızlı başlangıç (DuckDB — sıfır kurulum)
 
 ```bash
+python -m venv myenv && source myenv/bin/activate   # sanal ortam (bir kez)
 pip install -r requirements.txt
 dbt deps
 python -m db.generator.cli          # sentetik kaynak veriyi üret + yükle

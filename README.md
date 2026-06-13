@@ -7,6 +7,7 @@ cross-database macro layer. DuckDB is the default and needs zero setup.
 ## Quickstart (DuckDB — no server)
 
 ```bash
+python -m venv myenv && source myenv/bin/activate   # virtual env (once)
 pip install -r requirements.txt
 dbt deps
 python -m db.generator.cli          # generate + load synthetic source data

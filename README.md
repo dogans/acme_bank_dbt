@@ -102,6 +102,12 @@ colibri generate          # → dist/index.html
 
 Open `dist/index.html` in any browser — no server needed.
 
+> **colibri vs `dbt docs`:** colibri's `dist/index.html` is self-contained (open
+> directly). dbt's own docs site (`target/index.html`) is **node-level** and must
+> be served — `dbt docs serve` (add `--port 8081` if 8080 is taken, e.g. by
+> Airflow); opening that file directly shows a blank page because it fetches the
+> JSON artifacts. Both read the same `manifest.json` + `catalog.json`.
+
 ### What you can see
 
 - **Column-level DAG** — trace any column from a regulatory report back to its raw source table

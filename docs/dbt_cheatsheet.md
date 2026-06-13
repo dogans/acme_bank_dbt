@@ -108,12 +108,43 @@ dbt snapshot --select snap_customers                # tek snapshot
 dbt source freshness                                # source tablolar güncel mi?
 ```
 
-### Docs / Lineage
+### Docs (dbt'nin kendi dokümanı)
 ```bash
-dbt docs generate                                   # catalog oluştur
-dbt docs serve                                      # tarayıcıda aç (localhost:8080)
-make lineage                                        # dbt-colibri -> dist/index.html
+dbt docs generate                  # target/'a 3 dosya üretir:
+#   target/manifest.json  -> proje grafiği: açıklama, derlenmiş SQL, testler, bağımlılık
+#   target/catalog.json   -> DB'den sütun tipleri/istatistikleri
+#   target/index.html     -> gezilebilir doküman SİTESİ (serve gerekir)
+
+dbt docs serve                     # http://localhost:8080 açar
+dbt docs serve --port 8081         # 8080 doluysa (örn. Airflow) farklı port
 ```
+> **Tuzak 1:** `target/index.html`'i çift tıklamak çoğu zaman BOŞ açar — site,
+> json'ları `fetch` ile yükler ve tarayıcı yerel dosyada buna izin vermez.
+> Bu yüzden `dbt docs serve` (mini web sunucu) şarttır.
+> **Tuzak 2:** `[Errno 48] Address already in use` → port dolu; `--port 8081` ver.
+> 8080'i kim tutuyor: `lsof -nP -iTCP:8080 -sTCP:LISTEN` veya `docker ps | grep 8080`.
+
+### json'ları elle okumak (jq)
+```bash
+# Bir modelin açıklaması + bağımlılıkları + materialization
+jq '.nodes["model.acme_bank_dbt.dim_customers"]
+    | {name, description, depends_on: .depends_on.nodes, mat: .config.materialized}' \
+  target/manifest.json
+
+# Bir modelin sütun tipleri (catalog.json — DB'den)
+jq -r '.nodes["model.acme_bank_dbt.dim_customers"].columns[]
+    | "\(.name)\t\(.type)"' target/catalog.json
+```
+
+### Column-level lineage (dbt-colibri)
+```bash
+make lineage                       # dbt compile + docs generate + colibri -> dist/index.html
+open dist/index.html               # SELF-CONTAINED — çift tıklamayla açılır, serve İSTEMEZ
+```
+> **dbt docs vs colibri:** İkisi de aynı `manifest.json` + `catalog.json`'dan
+> beslenir. dbt docs = **node-seviyesi** (serve gerekir); colibri = **kolon-seviyesi**
+> lineage (tek dosya, doğrudan açılır). Bir kolonun kaynaktan rapora yolunu izlemek
+> için colibri panosu daha iyidir.
 
 ### Lint & Python testleri
 ```bash
@@ -222,6 +253,9 @@ dbt test --select dim_customers --store-failures
 | `Env var required but not provided` | Hedefin ortam değişkenleri set edilmemiş | `.env`'i doldur ya da DuckDB hedefini kullan |
 | `Unable to do partial parsing` | Config değişmiş | Normaldir, `dbt` devam eder |
 | `No changes. Assuming full refresh` | Incremental model ilk kez çalışıyor | Normaldir |
+| `dbt docs serve`: `[Errno 48] Address already in use` | 8080 portu dolu (örn. Airflow) | `dbt docs serve --port 8081` |
+| `dbt docs` sitesi boş açılıyor | `index.html`'i çift tıkladın (fetch engelli) | `dbt docs serve` ile aç (mini sunucu) |
+| `bad interpreter: .../python3: no such file` | venv klasörü taşınmış/yeniden adlandırılmış | venv'i yeniden kur: `rm -rf myenv && python -m venv myenv && pip install -r requirements.txt` |
 | Oracle: `schema/user does not exist` | Generator Oracle user'ı oluşturmaz | `CBS_RAW/CMS_RAW/RISK_RAW` user'larını önceden aç |
 
 ---

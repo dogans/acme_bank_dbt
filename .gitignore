@@ -34,3 +34,6 @@ CLAUDE.md
 
 # dbt anonymous-user id (machine-local)
 .user.yml
+
+# CI workflow kept local as reference, not shipped in the package
+.github/
